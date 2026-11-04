@@ -2,9 +2,13 @@ node_modules
 .next
 out
 data/db.json
+data/db.json.corrupt-*
+data/db.json.tmp-*
+data/backups/
 .env
 .env.local
 .env*.local
 *.tsbuildinfo
 .DS_Store
-dev.log
+*.log
+.vercel
