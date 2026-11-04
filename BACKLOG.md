@@ -14,11 +14,11 @@ Rules for every job:
 
 ## Phase 0 — hygiene (spec §2)
 
-- [~] Phase 0: apply spec §2 in order — .gitignore (§2.2), package.json scripts (§2.3), ESLint flat config (§2.4), Prettier (§2.5), CI workflow (§2.6), vitest.config.ts + tests/setup.ts (§2.7). Commit per §2.9. Acceptance: §2.8.
+- [x] Phase 0: apply spec §2 in order — .gitignore (§2.2), package.json scripts (§2.3), ESLint flat config (§2.4), Prettier (§2.5), CI workflow (§2.6), vitest.config.ts + tests/setup.ts (§2.7). Commit per §2.9. Acceptance: §2.8.
 
 ## Phase 1 — storage (spec §3)
 
-- [ ] Phase 1: replace src/lib/store.ts with the atomic single-writer self-healing store (§3.2) and add scripts/migrate-db.mjs (§3.3). Commits per §3.5. Acceptance: §3.4 (run the store tests).
+- [~] Phase 1: replace src/lib/store.ts with the atomic single-writer self-healing store (§3.2) and add scripts/migrate-db.mjs (§3.3). Commits per §3.5. Acceptance: §3.4 (run the store tests).
 
 ## Phase 2 — validation & security (spec §4) — the critical one
 
