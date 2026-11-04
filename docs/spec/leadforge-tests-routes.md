@@ -11,7 +11,7 @@
 
 ### 1.1 Why the handlers are directly importable
 
-Next 15's App Router compiles each `route.ts` into server endpoints, but the *source* is deliberately boring: every handler is a plain async function from web-standard inputs to web-standard outputs.
+Next 15's App Router compiles each `route.ts` into server endpoints, but the _source_ is deliberately boring: every handler is a plain async function from web-standard inputs to web-standard outputs.
 
 - All nine handlers take `Request` (the **global** undici `Request`, not `NextRequest`). Verified across the repo: none of them reads `req.url`, `req.headers`, `req.cookies`, `req.geo`, or anything Next-specific. `hunt`, `chat`, `deal`, `enrich`, `audit`, `outreach/send`, `leads` read `await req.json()`; `health` and `leads` GET read nothing at all.
 - All nine return `NextResponse.json(...)`, which is a subclass of the global `Response`. `res.status`, `res.headers`, and `await res.json()` behave exactly like the fetch spec says.
@@ -21,26 +21,28 @@ Because the handlers are pure `Request → Response` functions, a test can call 
 
 ```ts
 const { POST } = await import("@/app/api/leads/route");
-const res = await POST(new Request("http://localhost:3001/api/leads", {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ name: "Sharma Dental Care" }),
-}));
+const res = await POST(
+  new Request("http://localhost:3001/api/leads", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Sharma Dental Care" }),
+  }),
+);
 expect(res.status).toBe(200);
 expect((await res.json()).lead.name).toBe("Sharma Dental Care");
 ```
 
 ### 1.2 Why no server is needed
 
-A `next dev` + supertest harness would work, but it would (a) be slow and flaky, (b) hide the exact seams this suite exists to probe, and (c) be *less* faithful, not more:
+A `next dev` + supertest harness would work, but it would (a) be slow and flaky, (b) hide the exact seams this suite exists to probe, and (c) be _less_ faithful, not more:
 
-1. **No middleware, no auth, no cookies** (audit §6.1 — verified: there is no `middleware.ts`, no `Authorization` check, no origin check in any file). There is no server-side machinery a real server would add to the request path; the exported function *is* the whole endpoint.
-2. **The interesting behavior lives below the handler** — in `store.ts`'s read-mutate-write-whole-file cycle (§5.3) and in the engines' global `fetch` calls (§6.3). Both seams are reachable in-process: the fs through a temp cwd, the network through Part 1's `installFetchMock`. A real server would make the concurrency races *nondeterministic* (real socket timing); in-process we can interleave two handlers at exact await points and prove the lost update deterministically.
+1. **No middleware, no auth, no cookies** (audit §6.1 — verified: there is no `middleware.ts`, no `Authorization` check, no origin check in any file). There is no server-side machinery a real server would add to the request path; the exported function _is_ the whole endpoint.
+2. **The interesting behavior lives below the handler** — in `store.ts`'s read-mutate-write-whole-file cycle (§5.3) and in the engines' global `fetch` calls (§6.3). Both seams are reachable in-process: the fs through a temp cwd, the network through Part 1's `installFetchMock`. A real server would make the concurrency races _nondeterministic_ (real socket timing); in-process we can interleave two handlers at exact await points and prove the lost update deterministically.
 3. **Node 24 (the project's runtime per package.json/audit stack notes) ships `Request`/`Response`/`Headers`/`URL` as globals**, so `new Request(...)` and `new Response(...)` work in the vitest `node` environment with zero polyfills. `next/server` is a regular dependency and imports cleanly under vitest.
 
 Two mechanical caveats drive the harness design in section 2:
 
-- **`store.ts` binds its DB path at module-evaluation time**: `const DB = path.join(process.cwd(), "data", "db.json")` (`store.ts:5`). A static top-level import of any route module evaluates `store.ts` against the *developer's real cwd* — tests would read and overwrite `leadforge/data/db.json`. Every route test must therefore chdir into a temp dir **and** re-evaluate the module graph (`vi.resetModules()` + dynamic `import()`) before the first handler call. This is the single most important rule in this document.
+- **`store.ts` binds its DB path at module-evaluation time**: `const DB = path.join(process.cwd(), "data", "db.json")` (`store.ts:5`). A static top-level import of any route module evaluates `store.ts` against the _developer's real cwd_ — tests would read and overwrite `leadforge/data/db.json`. Every route test must therefore chdir into a temp dir **and** re-evaluate the module graph (`vi.resetModules()` + dynamic `import()`) before the first handler call. This is the single most important rule in this document.
 - **`outreach/send` imports `nodemailer` at module scope.** The suite never lets it build a real transport: `vi.mock("nodemailer")` replaces `createTransport` before the route module is (dynamically) imported.
 
 ### 1.3 Building requests
@@ -86,18 +88,31 @@ Every route test works at three layers, mirroring how the bugs actually manifest
 `src/lib/store.ts` in full:
 
 ```ts
-const DB = path.join(process.cwd(), "data", "db.json");   // ← module-scope, evaluated ONCE
-export async function readDb()  { /* readFile → JSON.parse → { leads } or { leads: [] } on ANY error */ }
-export async function writeDb(db) { await fs.mkdir(dirname, {recursive:true}); await fs.writeFile(DB, JSON.stringify(db, null, 2)); }
-export async function listLeads()  { return (await readDb()).leads; }
-export async function getLead(id)  { return (await readDb()).leads.find(l => l.id === id); }
-export async function saveLead(lead) { /* read → findIndex → replace-or-unshift → write */ }
-export function uid(prefix = "lf") { return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+const DB = path.join(process.cwd(), "data", "db.json"); // ← module-scope, evaluated ONCE
+export async function readDb() {
+  /* readFile → JSON.parse → { leads } or { leads: [] } on ANY error */
+}
+export async function writeDb(db) {
+  await fs.mkdir(dirname, { recursive: true });
+  await fs.writeFile(DB, JSON.stringify(db, null, 2));
+}
+export async function listLeads() {
+  return (await readDb()).leads;
+}
+export async function getLead(id) {
+  return (await readDb()).leads.find((l) => l.id === id);
+}
+export async function saveLead(lead) {
+  /* read → findIndex → replace-or-unshift → write */
+}
+export function uid(prefix = "lf") {
+  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
 ```
 
 Two facts shape the harness:
 
-- `DB` is captured **at first import**. The harness must `process.chdir(tempDir)` *before* the store (and every route that statically imports it) is evaluated. After chdir, `vi.resetModules()` + a dynamic `import()` produces a store whose `DB` points inside the temp dir. Route modules must be imported the same way — statically importing a route at the top of a test file would drag in the real-cwd store and make the test write the developer's actual database.
+- `DB` is captured **at first import**. The harness must `process.chdir(tempDir)` _before_ the store (and every route that statically imports it) is evaluated. After chdir, `vi.resetModules()` + a dynamic `import()` produces a store whose `DB` points inside the temp dir. Route modules must be imported the same way — statically importing a route at the top of a test file would drag in the real-cwd store and make the test write the developer's actual database.
 - `readDb`'s catch swallows **every** error and returns `{ leads: [] }` (§5.3): a corrupted `db.json` silently resets to empty. That behavior is pinned in §3.h by writing garbage to `data/db.json` and asserting `listLeads()` returns `[]` with no throw.
 
 Windows note: the suite runs on win32. `process.chdir` is safe in the vitest `node` environment; cleanup must `chdir` back **before** `fs.rm` because Windows refuses to delete a process's own working directory. The harness below encodes both rules.
@@ -257,7 +272,7 @@ For the plain lost-update proof (`race2`), no gates are needed because of a guar
 4. An fs completion is a macrotask; it cannot preempt the microtask queue, so **both reads complete from the same pre-state**.
 5. Both handlers then mutate their in-memory copy and call `writeDb` — two whole-file writes, last one wins. The final `db.json` contains 10 seeds + exactly one of the two new leads, while **both** HTTP responses report success and each shows its own lead in its `leads` array. That asymmetry (happy responses, lost row) is the §5.3 proof.
 
-Which write lands last is genuine scheduling luck (on this machine the second-dispatched write typically wins), so the test asserts the *invariant* — exactly one survivor, 11 rows total — not a specific winner.
+Which write lands last is genuine scheduling luck (on this machine the second-dispatched write typically wins), so the test asserts the _invariant_ — exactly one survivor, 11 rows total — not a specific winner.
 
 For the PATCH-clobber proof (§3.b) the window is narrower (§5.3: a write landing between the PATCH's `getLead` at `[id]/route.ts:8` and its `writeDb` at `:37` is destroyed), so that test uses explicit fs gates via `vi.spyOn(fs, "readFile"/"writeFile")` and the `defer()` helper to hold one write in flight — fully scripted, no timing luck.
 
@@ -269,7 +284,7 @@ Shared conventions: routes are imported with `await importRoute(() => import("@/
 
 ### 3.a `tests/routes/leads.test.ts` (complete)
 
-Covers: GET returns the full DB verbatim (and `[]` on first run); POST bulk-add with the exact dedupe key `` `${name}|${phone ?? website ?? ""}` `` — including the sharp edge that an existing lead keyed by *phone* does not dedupe a candidate keyed by *website*; the nameless-candidate → `"Untitled"` quirk; POST manual create (source forced to `"manual"`, 400 on blank name); the **documented O(n²) bulk write** (`for (const l of added) await saveLead(l)` re-reads and re-rewrites the whole file per candidate); and the §5.3 two-interleaved-POSTs lost-update race.
+Covers: GET returns the full DB verbatim (and `[]` on first run); POST bulk-add with the exact dedupe key `` `${name}|${phone ?? website ?? ""}` `` — including the sharp edge that an existing lead keyed by _phone_ does not dedupe a candidate keyed by _website_; the nameless-candidate → `"Untitled"` quirk; POST manual create (source forced to `"manual"`, 400 on blank name); the **documented O(n²) bulk write** (`for (const l of added) await saveLead(l)` re-reads and re-rewrites the whole file per candidate); and the §5.3 two-interleaved-POSTs lost-update race.
 
 ```ts
 // tests/routes/leads.test.ts
@@ -294,7 +309,13 @@ describe("GET /api/leads", () => {
     const h = await useTempStore();
     const seeded = [
       makeLead({ id: "lf-1", name: "Sharma Dental Care" }),
-      makeLead({ id: "lf-2", name: "Brush & Blush", stage: "won", dealId: "LF-ABC123", dealValue: 14999 }),
+      makeLead({
+        id: "lf-2",
+        name: "Brush & Blush",
+        stage: "won",
+        dealId: "LF-ABC123",
+        dealValue: 14999,
+      }),
     ];
     await h.seed(seeded);
 
@@ -371,7 +392,7 @@ describe("POST /api/leads — bulk add from Radar candidates", () => {
     expect((await h.readRawDb()).leads).toHaveLength(2);
   });
 
-  it("dedupes against the existing DB on the exact key `${name}|${phone ?? website ?? \"\"}`", async () => {
+  it('dedupes against the existing DB on the exact key `${name}|${phone ?? website ?? ""}`', async () => {
     const h = await useTempStore();
     await h.seed([
       makeLead({ id: "lf-1", name: "Sharma Dental Care", phone: "+919876543210" }),
@@ -382,10 +403,10 @@ describe("POST /api/leads — bulk add from Radar candidates", () => {
     const res = await POST(
       jsonRequest("/leads", {
         candidates: [
-          { name: "Sharma Dental Care", phone: "+919876543210" },            // exact key → skipped
-          { name: "  Sharma Dental Care  ", phone: "+919876543210" },        // trimmed → same key → skipped
-          { name: "Toast Cafe", website: "https://toastcafe.in" },           // website-keyed match → skipped
-          { name: "Brand New Biz", phone: "+919876543210" },                 // different name → added
+          { name: "Sharma Dental Care", phone: "+919876543210" }, // exact key → skipped
+          { name: "  Sharma Dental Care  ", phone: "+919876543210" }, // trimmed → same key → skipped
+          { name: "Toast Cafe", website: "https://toastcafe.in" }, // website-keyed match → skipped
+          { name: "Brand New Biz", phone: "+919876543210" }, // different name → added
         ],
       }),
     );
@@ -400,11 +421,20 @@ describe("POST /api/leads — bulk add from Radar candidates", () => {
     // Existing key: "X|<phone>". Candidate key: "X|<website>". The fallback field
     // must match on BOTH sides or the dedupe misses — the duplicate slips in.
     const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1", name: "Sharma Dental Care", phone: "+919876543210", website: "https://sharmadental.in" })]);
+    await h.seed([
+      makeLead({
+        id: "lf-1",
+        name: "Sharma Dental Care",
+        phone: "+919876543210",
+        website: "https://sharmadental.in",
+      }),
+    ]);
     const { POST } = await leadsRoute();
 
     const res = await POST(
-      jsonRequest("/leads", { candidates: [{ name: "Sharma Dental Care", website: "https://sharmadental.in" }] }),
+      jsonRequest("/leads", {
+        candidates: [{ name: "Sharma Dental Care", website: "https://sharmadental.in" }],
+      }),
     );
 
     expect(((await res.json()) as { added: number }).added).toBe(1); // duplicate admitted
@@ -419,10 +449,10 @@ describe("POST /api/leads — bulk add from Radar candidates", () => {
       jsonRequest("/leads", {
         candidates: [
           { name: "Dup Biz", phone: "1" },
-          { name: "Dup Biz", phone: "1" },          // same key within the batch → skipped
-          { name: "", phone: "2" },                 // blank after trim → skipped
-          { name: "   ", phone: "3" },              // whitespace → skipped
-          { phone: "4" },                           // NO name → "Untitled" is created (quirk pin)
+          { name: "Dup Biz", phone: "1" }, // same key within the batch → skipped
+          { name: "", phone: "2" }, // blank after trim → skipped
+          { name: "   ", phone: "3" }, // whitespace → skipped
+          { phone: "4" }, // NO name → "Untitled" is created (quirk pin)
         ],
       }),
     );
@@ -441,7 +471,7 @@ describe("POST /api/leads — bulk add from Radar candidates", () => {
     const candidates = Array.from({ length: 5 }, (_, i) => ({ name: `Biz ${i}` }));
 
     const res = await POST(jsonRequest("/leads", { candidates }));
-    expect((await res.json() as { added: number }).added).toBe(5);
+    expect(((await res.json()) as { added: number }).added).toBe(5);
 
     // reads: 1 initial dedupe set + 5× saveLead + 1 final listLeads = 7
     // writes: exactly one WHOLE-FILE write per candidate = 5
@@ -461,7 +491,12 @@ describe("POST /api/leads — single manual create", () => {
     const { POST } = await leadsRoute();
 
     const res = await POST(
-      jsonRequest("/leads", { name: "  Manual Dentist  ", category: "dentist", city: "Pune", source: "maps" }),
+      jsonRequest("/leads", {
+        name: "  Manual Dentist  ",
+        category: "dentist",
+        city: "Pune",
+        source: "maps",
+      }),
     );
 
     expect(res.status).toBe(200);
@@ -470,7 +505,7 @@ describe("POST /api/leads — single manual create", () => {
       name: "Manual Dentist", // trimmed
       category: "dentist",
       city: "Pune",
-      source: "manual",       // NOT "maps" — the manual path hardcodes it
+      source: "manual", // NOT "maps" — the manual path hardcodes it
       stage: "new",
       chat: [],
       // "Dentist" in the NAME matches the service regex (+8); no website (+14):
@@ -497,7 +532,9 @@ describe("POST /api/leads — single manual create", () => {
 describe("§5.3 RACE — two interleaved POSTs silently lose one lead", () => {
   it("both requests answer 200 with their own lead in the list, but only ONE survives on disk", async () => {
     const h = await useTempStore();
-    const seeds = Array.from({ length: 10 }, (_, i) => makeLead({ id: `lf-seed-${i}`, name: `Seed ${i}` }));
+    const seeds = Array.from({ length: 10 }, (_, i) =>
+      makeLead({ id: `lf-seed-${i}`, name: `Seed ${i}` }),
+    );
     await h.seed(seeds);
 
     const { POST } = await leadsRoute();
@@ -554,12 +591,17 @@ const leadsRoute = () => importRoute(() => import("@/app/api/leads/route"));
 describe("PATCH /api/leads/[id] — appendChat", () => {
   it("appends messages, persists them, and does NOT trigger a score recalc", async () => {
     const h = await useTempStore();
-    const seedLead = makeLead({ id: "lf-1", chat: [{ role: "assistant", text: "hello", at: FIXED_AT }] });
+    const seedLead = makeLead({
+      id: "lf-1",
+      chat: [{ role: "assistant", text: "hello", at: FIXED_AT }],
+    });
     await h.seed([seedLead]);
     const { PATCH } = await idRoute();
 
     const res = await PATCH(
-      jsonRequest("/leads/lf-1", { appendChat: [{ role: "user", text: "hi there", at: FIXED_AT }] }),
+      jsonRequest("/leads/lf-1", {
+        appendChat: [{ role: "user", text: "hi there", at: FIXED_AT }],
+      }),
       routeCtx("lf-1"),
     );
 
@@ -587,7 +629,14 @@ describe("PATCH /api/leads/[id] — appendChat", () => {
 describe("PATCH /api/leads/[id] — the unguarded field loop", () => {
   it("updates plain fields; contact fields trigger a full score recalc", async () => {
     const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1", name: "Bare Lead", score: 14, scoreReason: "no website — big opportunity (+14)" })]);
+    await h.seed([
+      makeLead({
+        id: "lf-1",
+        name: "Bare Lead",
+        score: 14,
+        scoreReason: "no website — big opportunity (+14)",
+      }),
+    ]);
     const { PATCH } = await idRoute();
 
     // 1) non-contact field → no recalc
@@ -613,15 +662,18 @@ describe("PATCH /api/leads/[id] — the unguarded field loop", () => {
 
     const res = await PATCH(
       jsonRequest("/leads/lf-1", {
-        city: "Pune",        // identical value → skipped by `lead[k] !== v`
-        bogusField: "nope",  // not `in` lead → skipped
-        stageTo: undefined,  // handled by its own branch below; undefined dropped by JSON
+        city: "Pune", // identical value → skipped by `lead[k] !== v`
+        bogusField: "nope", // not `in` lead → skipped
+        stageTo: undefined, // handled by its own branch below; undefined dropped by JSON
       }),
       routeCtx("lf-1"),
     );
 
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { lead: Lead }).lead).toMatchObject({ city: "Pune", bogusField: undefined });
+    expect(((await res.json()) as { lead: Lead }).lead).toMatchObject({
+      city: "Pune",
+      bogusField: undefined,
+    });
     expect((await h.readRawDb()).leads[0].city).toBe("Pune");
     expect((await h.readRawDb()).leads[0]).not.toHaveProperty("bogusField");
   });
@@ -678,7 +730,17 @@ describe("AUDIT §7.13 — PATCH can overwrite identity and audit fields", () =>
       const res = await PATCH(
         jsonRequest("/leads/lf-1", {
           id: "lf-hijacked",
-          audit: { ok: true, https: true, ms: 10, hasViewport: true, hasCta: true, score: 100, estLeakPerMonth: 999999, notes: [], at: FIXED_AT },
+          audit: {
+            ok: true,
+            https: true,
+            ms: 10,
+            hasViewport: true,
+            hasCta: true,
+            score: 100,
+            estLeakPerMonth: 999999,
+            notes: [],
+            at: FIXED_AT,
+          },
           score: 99,
           createdAt: "1999-01-01T00:00:00.000Z",
           dealId: "LF-FAKE1",
@@ -706,7 +768,10 @@ describe("AUDIT §7.13 — PATCH can overwrite identity and audit fields", () =>
     expect(db.leads).toHaveLength(1);
     expect(db.leads[0].id).toBe("lf-hijacked"); // identity rewritten in place
     // …and the old id stops resolving entirely:
-    const again = await PATCH(jsonRequest("/leads/lf-1", { notes: "still there?" }), routeCtx("lf-1"));
+    const again = await PATCH(
+      jsonRequest("/leads/lf-1", { notes: "still there?" }),
+      routeCtx("lf-1"),
+    );
     expect(again.status).toBe(404);
   });
 
@@ -717,7 +782,17 @@ describe("AUDIT §7.13 — PATCH can overwrite identity and audit fields", () =>
 
     const res = await PATCH(
       jsonRequest("/leads/lf-1", {
-        audit: { ok: true, https: true, ms: 100, hasViewport: true, hasCta: true, score: 100, estLeakPerMonth: 999999, notes: [], at: FIXED_AT },
+        audit: {
+          ok: true,
+          https: true,
+          ms: 100,
+          hasViewport: true,
+          hasCta: true,
+          score: 100,
+          estLeakPerMonth: 999999,
+          notes: [],
+          at: FIXED_AT,
+        },
       }),
       routeCtx("lf-1"),
     );
@@ -750,7 +825,10 @@ describe("DELETE /api/leads/[id]", () => {
     await h.seed([makeLead({ id: "lf-1" })]);
     const { DELETE } = await idRoute();
 
-    const res = await DELETE(new Request("http://localhost:3001/api/leads/lf-ghost"), routeCtx("lf-ghost"));
+    const res = await DELETE(
+      new Request("http://localhost:3001/api/leads/lf-ghost"),
+      routeCtx("lf-ghost"),
+    );
 
     expect(res.status).toBe(200);
     expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
@@ -761,7 +839,9 @@ describe("DELETE /api/leads/[id]", () => {
 describe("§5.3 RACE — a PATCH that spans a concurrent POST destroys the POSTed lead", () => {
   it("the POST answers 200 and persists; the PATCH's stale whole-file snapshot then erases it", async () => {
     const h = await useTempStore();
-    const seeds = Array.from({ length: 10 }, (_, i) => makeLead({ id: `lf-seed-${i}`, name: `Seed ${i}` }));
+    const seeds = Array.from({ length: 10 }, (_, i) =>
+      makeLead({ id: `lf-seed-${i}`, name: `Seed ${i}` }),
+    );
     const target = makeLead({ id: "lf-target", name: "Target Lead", phone: "+910000000000" });
     await h.seed([...seeds, target]);
 
@@ -774,7 +854,7 @@ describe("§5.3 RACE — a PATCH that spans a concurrent POST destroys the POSTe
     // readDb after read #1's threadpool completion.
     const origRead = fs.readFile.bind(fs);
     const origWrite = fs.writeFile.bind(fs);
-    const read3done = defer();        // fires when the PATCH has taken its snapshot
+    const read3done = defer(); // fires when the PATCH has taken its snapshot
     const releasePatchWrite = defer(); // we fire after the POST has fully persisted
     let reads = 0;
 
@@ -783,25 +863,33 @@ describe("§5.3 RACE — a PATCH that spans a concurrent POST destroys the POSTe
       if (++reads === 3) read3done.resolve();
       return out;
     });
-    vi.spyOn(fs, "writeFile").mockImplementation(async (p: Parameters<typeof origWrite>[0], data: Parameters<typeof origWrite>[1], ...rest: unknown[]) => {
-      const text = typeof data === "string" ? data : String(data);
-      if (text.includes("+911111111111")) {
-        // The PATCH's whole-file write: hold it IN FLIGHT across the POST (§5.3's window).
-        await releasePatchWrite.promise;
-      } else {
-        // The POST's whole-file write: only land after the PATCH snapshot exists,
-        // so the snapshot cannot contain the POSTed lead.
-        await read3done.promise;
-      }
-      return origWrite(p, data, ...(rest as never));
-    });
+    vi.spyOn(fs, "writeFile").mockImplementation(
+      async (
+        p: Parameters<typeof origWrite>[0],
+        data: Parameters<typeof origWrite>[1],
+        ...rest: unknown[]
+      ) => {
+        const text = typeof data === "string" ? data : String(data);
+        if (text.includes("+911111111111")) {
+          // The PATCH's whole-file write: hold it IN FLIGHT across the POST (§5.3's window).
+          await releasePatchWrite.promise;
+        } else {
+          // The POST's whole-file write: only land after the PATCH snapshot exists,
+          // so the snapshot cannot contain the POSTed lead.
+          await read3done.promise;
+        }
+        return origWrite(p, data, ...(rest as never));
+      },
+    );
 
     try {
       const patchPromise = PATCH(
         jsonRequest("/leads/lf-target", { phone: "+911111111111" }), // marker string gates THIS write
         routeCtx("lf-target"),
       );
-      const postPromise = POST(jsonRequest("/leads", { name: "Posted & Lost", phone: "+912222222222" }));
+      const postPromise = POST(
+        jsonRequest("/leads", { name: "Posted & Lost", phone: "+912222222222" }),
+      );
 
       const postRes = await postPromise;
       expect(postRes.status).toBe(200);
@@ -833,7 +921,12 @@ Covers: all five 400 validations (with proof no network fan-out happens first); 
 ```ts
 // tests/routes/hunt.test.ts
 import { afterEach, describe, expect, it } from "vitest";
-import { htmlResponse, installFetchMock, jsonResponse, type FetchMock } from "../helpers/fetch-mock";
+import {
+  htmlResponse,
+  installFetchMock,
+  jsonResponse,
+  type FetchMock,
+} from "../helpers/fetch-mock";
 import { DDG_HTML, NOMINATIM_PUNE, OVERPASS_DENTIST_PUNE } from "../helpers/fixtures";
 import { importRoute, jsonRequest, releaseTempStore, useTempStore } from "../helpers/store-harness";
 
@@ -842,7 +935,15 @@ afterEach(releaseTempStore);
 const huntRoute = () => importRoute(() => import("@/app/api/hunt/route"));
 
 const ONE_NODE = {
-  elements: [{ type: "node", id: 1, lat: 18.5, lon: 73.85, tags: { name: "Some Dentist", amenity: "dentist" } }],
+  elements: [
+    {
+      type: "node",
+      id: 1,
+      lat: 18.5,
+      lon: 73.85,
+      tags: { name: "Some Dentist", amenity: "dentist" },
+    },
+  ],
 };
 
 /** Geocoder + Overpass mocks; keeps the route on the Maps path (non-empty result). */
@@ -886,7 +987,9 @@ describe("POST /api/hunt — limit clamping", () => {
     mockMapsHappy(mock);
     const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit }),
+    );
 
     expect(res.status).toBe(200);
     expect(overpassQuery(mock)).toContain(want);
@@ -894,17 +997,22 @@ describe("POST /api/hunt — limit clamping", () => {
 });
 
 describe("AUDIT §7.16 — a non-numeric limit becomes NaN and reaches Overpass", () => {
-  it.fails("AUDIT §7.16 (desired): a non-numeric limit is rejected with a 400 before any fan-out", async () => {
-    await useTempStore();
-    const mock = installFetchMock();
-    mockMapsHappy(mock);
-    const { POST } = await huntRoute();
+  it.fails(
+    "AUDIT §7.16 (desired): a non-numeric limit is rejected with a 400 before any fan-out",
+    async () => {
+      await useTempStore();
+      const mock = installFetchMock();
+      mockMapsHappy(mock);
+      const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: "abc" }));
+      const res = await POST(
+        jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: "abc" }),
+      );
 
-    expect(res.status).toBe(400);
-    expect(mock.calls).toHaveLength(0);
-  });
+      expect(res.status).toBe(400);
+      expect(mock.calls).toHaveLength(0);
+    },
+  );
 
   it("AUDIT §7.16 shadow (pins current behavior — delete when the Number.isFinite guard lands)", async () => {
     await useTempStore();
@@ -913,7 +1021,9 @@ describe("AUDIT §7.16 — a non-numeric limit becomes NaN and reaches Overpass"
     const { POST } = await huntRoute();
 
     // Math.min(Math.max("abc" ?? 15, 1), 40) → NaN → interpolated straight into the QL:
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: "abc" }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: "abc" }),
+    );
 
     expect(res.status).toBe(200); // the route never notices
     expect(overpassQuery(mock)).toContain("out center NaN;");
@@ -928,7 +1038,9 @@ describe("POST /api/hunt — mode: maps, AUDIT §7.21 fallback", () => {
     mockMapsHappy(mock, OVERPASS_DENTIST_PUNE);
     const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }),
+    );
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { candidates: unknown[]; fallback?: string; note?: string };
@@ -945,10 +1057,16 @@ describe("POST /api/hunt — mode: maps, AUDIT §7.21 fallback", () => {
     mock.on(/duckduckgo\.com/, htmlResponse(DDG_HTML));
     const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }),
+    );
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { candidates: { name: string }[]; fallback: string; note: string };
+    const body = (await res.json()) as {
+      candidates: { name: string }[];
+      fallback: string;
+      note: string;
+    };
     expect(body.fallback).toBe("search");
     expect(body.note).toBe("Maps index had no entries here — used web search instead.");
     expect(body.candidates).toHaveLength(4); // the DDG fixture parse (RadarPanel's type omits both keys — §7.21)
@@ -964,7 +1082,9 @@ describe("POST /api/hunt — mode: maps, AUDIT §7.21 fallback", () => {
     mock.on(/duckduckgo\.com/, htmlResponse("", 503));
     const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "maps", niche: "dentist", city: "Pune", limit: 5 }),
+    );
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { candidates: unknown[]; fallback: string };
@@ -980,25 +1100,40 @@ describe("POST /api/hunt — mode: search and crawl happy paths", () => {
     mock.on(/duckduckgo\.com/, htmlResponse(DDG_HTML));
     const { POST } = await huntRoute();
 
-    const res = await POST(jsonRequest("/hunt", { mode: "search", niche: "  sharma dental pune  ", limit: 2 }));
+    const res = await POST(
+      jsonRequest("/hunt", { mode: "search", niche: "  sharma dental pune  ", limit: 2 }),
+    );
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { candidates: { name: string }[] };
-    expect(mock.callTo("duckduckgo")!.url).toBe("https://html.duckduckgo.com/html/?q=sharma%20dental%20pune");
+    expect(mock.callTo("duckduckgo")!.url).toBe(
+      "https://html.duckduckgo.com/html/?q=sharma%20dental%20pune",
+    );
     expect(body.candidates).toHaveLength(2);
   });
 
   it("crawl mode fetches the given site and maps the candidate", async () => {
     await useTempStore();
     const mock = installFetchMock();
-    mock.on(/acmedental\.in/, htmlResponse("<html><head><title>Acme Dental</title></head><body>mail care@acmedental.in</body></html>"));
+    mock.on(
+      /acmedental\.in/,
+      htmlResponse(
+        "<html><head><title>Acme Dental</title></head><body>mail care@acmedental.in</body></html>",
+      ),
+    );
     const { POST } = await huntRoute();
 
     const res = await POST(jsonRequest("/hunt", { mode: "crawl", url: "  acmedental.in  " }));
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { candidates: { name: string; email: string; source: string }[] };
-    expect(body.candidates[0]).toMatchObject({ name: "Acme Dental", email: "care@acmedental.in", source: "crawl" });
+    const body = (await res.json()) as {
+      candidates: { name: string; email: string; source: string }[];
+    };
+    expect(body.candidates[0]).toMatchObject({
+      name: "Acme Dental",
+      email: "care@acmedental.in",
+      source: "crawl",
+    });
   });
 });
 
@@ -1062,7 +1197,7 @@ describe("POST /api/hunt — 502 propagation (the only route with a catch, §7.1
 
     const res = await POST(bad);
     expect(res.status).toBe(502);
-    expect((await res.json() as { error: string }).error).toMatch(/JSON/i);
+    expect(((await res.json()) as { error: string }).error).toMatch(/JSON/i);
   });
 
   it("declares the 90 s maxDuration budget", async () => {
@@ -1080,12 +1215,7 @@ Covers: message append (user + assistant, trimmed); the stage-advance ordering (
 ```ts
 // tests/routes/chat.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  importRoute,
-  jsonRequest,
-  releaseTempStore,
-  useTempStore,
-} from "../helpers/store-harness";
+import { importRoute, jsonRequest, releaseTempStore, useTempStore } from "../helpers/store-harness";
 import { makeChat, makeLead } from "../helpers/factories";
 import type { Lead } from "@/lib/types";
 
@@ -1112,7 +1242,12 @@ describe("POST /api/chat — append + reply", () => {
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      reply: string; locked: boolean; dealId?: string; dealValue?: number; stage: Lead["stage"]; chat: Lead["chat"];
+      reply: string;
+      locked: boolean;
+      dealId?: string;
+      dealValue?: number;
+      stage: Lead["stage"];
+      chat: Lead["chat"];
     };
     expect(body.reply).toContain("14,999"); // price-objection script quotes both tiers
     expect(body.locked).toBe(false);
@@ -1132,7 +1267,9 @@ describe("POST /api/chat — stage auto-advance ordering (never regress)", () =>
     await h.seed([makeLead({ id: "lf-1", stage: "new", chat: [] })]);
     const { POST } = await chatRoute();
 
-    const body = (await (await post(POST, { id: "lf-1", message: "who is this?" })).json()) as { stage: Lead["stage"] };
+    const body = (await (await post(POST, { id: "lf-1", message: "who is this?" })).json()) as {
+      stage: Lead["stage"];
+    };
     expect(body.stage).toBe("contacted");
   });
 
@@ -1141,7 +1278,9 @@ describe("POST /api/chat — stage auto-advance ordering (never regress)", () =>
     await h.seed([makeLead({ id: "lf-1", stage: "contacted", chat: makeChat(2) })]);
     const { POST } = await chatRoute();
 
-    const body = (await (await post(POST, { id: "lf-1", message: "sure, tell me more" })).json()) as { stage: Lead["stage"] };
+    const body = (await (
+      await post(POST, { id: "lf-1", message: "sure, tell me more" })
+    ).json()) as { stage: Lead["stage"] };
     expect(body.stage).toBe("negotiating");
   });
 
@@ -1151,7 +1290,9 @@ describe("POST /api/chat — stage auto-advance ordering (never regress)", () =>
     const { POST } = await chatRoute();
 
     // rulesReply's opening branch returns stage "contacted" — indexOf(1) < indexOf(2) → ignored
-    const body = (await (await post(POST, { id: "lf-1", message: "hello?" })).json()) as { stage: Lead["stage"] };
+    const body = (await (await post(POST, { id: "lf-1", message: "hello?" })).json()) as {
+      stage: Lead["stage"];
+    };
     expect(body.stage).toBe("negotiating");
   });
 
@@ -1161,7 +1302,9 @@ describe("POST /api/chat — stage auto-advance ordering (never regress)", () =>
     const { POST } = await chatRoute();
 
     const body = (await (await post(POST, { id: "lf-1", message: "yes" })).json()) as {
-      stage: Lead["stage"]; locked: boolean; dealId?: string;
+      stage: Lead["stage"];
+      locked: boolean;
+      dealId?: string;
     };
     expect(body.stage).toBe("won");
     expect(body.locked).toBe(false); // lock gate needs negotiating OR turns>=4 — a fresh won lead has neither
@@ -1169,19 +1312,25 @@ describe("POST /api/chat — stage auto-advance ordering (never regress)", () =>
 });
 
 describe("AUDIT §7.2 — a lost lead can be flipped to won by one chat message", () => {
-  it.fails("AUDIT §7.2 (desired): messaging a lost lead must not advance it (or mint a deal)", async () => {
-    const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1", stage: "lost", chat: makeChat(4) })]); // 4 turns → the >=4 gate is armed
-    const { POST } = await chatRoute();
+  it.fails(
+    "AUDIT §7.2 (desired): messaging a lost lead must not advance it (or mint a deal)",
+    async () => {
+      const h = await useTempStore();
+      await h.seed([makeLead({ id: "lf-1", stage: "lost", chat: makeChat(4) })]); // 4 turns → the >=4 gate is armed
+      const { POST } = await chatRoute();
 
-    const body = (await (await post(POST, { id: "lf-1", message: "ok" })).json()) as {
-      stage: Lead["stage"]; locked: boolean; dealId?: string; dealValue?: number;
-    };
+      const body = (await (await post(POST, { id: "lf-1", message: "ok" })).json()) as {
+        stage: Lead["stage"];
+        locked: boolean;
+        dealId?: string;
+        dealValue?: number;
+      };
 
-    expect(body.stage).toBe("lost");   // desired: the lost state is terminal for the chat path
-    expect(body.locked).toBe(false);
-    expect(body.dealId).toBeUndefined();
-  });
+      expect(body.stage).toBe("lost"); // desired: the lost state is terminal for the chat path
+      expect(body.locked).toBe(false);
+      expect(body.dealId).toBeUndefined();
+    },
+  );
 
   it("AUDIT §7.2 shadow (pins current behavior — delete when the stage guard special-cases 'lost')", async () => {
     const h = await useTempStore();
@@ -1191,7 +1340,13 @@ describe("AUDIT §7.2 — a lost lead can be flipped to won by one chat message"
     // order.indexOf("lost") === -1 → ANY result stage outranks it. "ok" at turn 4
     // locks (§7.3) → result.stage "won" (3) > -1 → the resurrected lead mints a dealId.
     const res = await post(POST, { id: "lf-1", message: "ok" });
-    const body = (await res.json()) as { stage: Lead["stage"]; locked: boolean; dealId: string; dealValue: number; chat: Lead["chat"] };
+    const body = (await res.json()) as {
+      stage: Lead["stage"];
+      locked: boolean;
+      dealId: string;
+      dealValue: number;
+      chat: Lead["chat"];
+    };
 
     expect(res.status).toBe(200);
     expect(body.stage).toBe("won");
@@ -1200,7 +1355,7 @@ describe("AUDIT §7.2 — a lost lead can be flipped to won by one chat message"
     expect(body.dealValue).toBe(14999);
 
     const stored = (await h.readRawDb()).leads[0];
-    expect(stored.stage).toBe("won");        // the resurrection is persisted…
+    expect(stored.stage).toBe("won"); // the resurrection is persisted…
     expect(stored.dealId).toBe(body.dealId); // …and the pipeline now counts a dead deal as closed won
   });
 });
@@ -1211,8 +1366,13 @@ describe("POST /api/chat — deal lock bookkeeping", () => {
     await h.seed([makeLead({ id: "lf-1", stage: "negotiating", chat: makeChat(1) })]);
     const { POST } = await chatRoute();
 
-    const body = (await (await post(POST, { id: "lf-1", message: "yes, send the contract" })).json()) as {
-      locked: boolean; dealId: string; dealValue: number; stage: Lead["stage"];
+    const body = (await (
+      await post(POST, { id: "lf-1", message: "yes, send the contract" })
+    ).json()) as {
+      locked: boolean;
+      dealId: string;
+      dealValue: number;
+      stage: Lead["stage"];
     };
 
     expect(body.locked).toBe(true);
@@ -1231,28 +1391,29 @@ describe("POST /api/chat — deal lock bookkeeping", () => {
     const { POST } = await chatRoute();
     vi.stubEnv("LEADFORGE_PRICE_STARTER", "25,000");
 
-    const body = (await (await post(POST, { id: "lf-1", message: "deal" })).json()) as { dealValue: number };
+    const body = (await (await post(POST, { id: "lf-1", message: "deal" })).json()) as {
+      dealValue: number;
+    };
 
     expect(body.dealValue).toBe(25000);
   });
 });
 
 describe("POST /api/chat — validation and §7.19", () => {
-  it.each([
-    [undefined as unknown as string],
-    [""],
-    ["   "],
-  ])("400 'empty message' for %j — before any store read", async (message) => {
-    const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1" })]);
-    const { POST } = await chatRoute();
+  it.each([[undefined as unknown as string], [""], ["   "]])(
+    "400 'empty message' for %j — before any store read",
+    async (message) => {
+      const h = await useTempStore();
+      await h.seed([makeLead({ id: "lf-1" })]);
+      const { POST } = await chatRoute();
 
-    const res = await post(POST, { id: "lf-1", message });
+      const res = await post(POST, { id: "lf-1", message });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "empty message" });
-    expect((await h.readRawDb()).leads[0].chat).toHaveLength(0);
-  });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "empty message" });
+      expect((await h.readRawDb()).leads[0].chat).toHaveLength(0);
+    },
+  );
 
   it("404 for an unknown lead id", async () => {
     await useTempStore();
@@ -1320,7 +1481,9 @@ describe("POST /api/deal — action: lock", () => {
     await h.seed([makeLead({ id: "lf-1" })]);
     const { POST } = await dealRoute();
 
-    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock", price: 49999 })).json()) as { lead: Lead };
+    const { lead } = (await (
+      await post(POST, { id: "lf-1", action: "lock", price: 49999 })
+    ).json()) as { lead: Lead };
     expect(lead.dealValue).toBe(49999);
     expect((await h.readRawDb()).leads[0].dealValue).toBe(49999);
   });
@@ -1331,7 +1494,9 @@ describe("POST /api/deal — action: lock", () => {
     const { POST } = await dealRoute();
     vi.stubEnv("LEADFORGE_PRICE_STARTER", "25,000");
 
-    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock" })).json()) as { lead: Lead };
+    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock" })).json()) as {
+      lead: Lead;
+    };
     expect(lead.dealValue).toBe(25000);
   });
 
@@ -1340,7 +1505,9 @@ describe("POST /api/deal — action: lock", () => {
     await h.seed([makeLead({ id: "lf-1", stage: "lost", dealId: "LF-OLD001", dealValue: 12345 })]);
     const { POST } = await dealRoute();
 
-    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock" })).json()) as { lead: Lead };
+    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock" })).json()) as {
+      lead: Lead;
+    };
 
     expect(lead.dealId).toBe("LF-OLD001"); // not re-minted — the old contract id is reused
     expect(lead.dealValue).toBe(12345);
@@ -1353,7 +1520,9 @@ describe("POST /api/deal — action: lose", () => {
     await h.seed([makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 })]);
     const { POST } = await dealRoute();
 
-    const { lead } = (await (await post(POST, { id: "lf-1", action: "lose" })).json()) as { lead: Lead };
+    const { lead } = (await (await post(POST, { id: "lf-1", action: "lose" })).json()) as {
+      lead: Lead;
+    };
 
     expect(lead.stage).toBe("lost");
     expect(lead.dealId).toBe("LF-ABC123"); // NOT cleared — only reopen clears them
@@ -1382,26 +1551,33 @@ describe("POST /api/deal — action: reopen", () => {
 });
 
 describe("AUDIT §7.20 — /api/deal accepts any price", () => {
-  it.fails("AUDIT §7.20 (desired): a negative (or absurd) price is rejected with a 400", async () => {
-    const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1" })]);
-    const { POST } = await dealRoute();
+  it.fails(
+    "AUDIT §7.20 (desired): a negative (or absurd) price is rejected with a 400",
+    async () => {
+      const h = await useTempStore();
+      await h.seed([makeLead({ id: "lf-1" })]);
+      const { POST } = await dealRoute();
 
-    const res = await post(POST, { id: "lf-1", action: "lock", price: -100 });
+      const res = await post(POST, { id: "lf-1", action: "lock", price: -100 });
 
-    expect(res.status).toBe(400);
-    expect((await h.readRawDb()).leads[0].dealValue).toBeUndefined();
-  });
+      expect(res.status).toBe(400);
+      expect((await h.readRawDb()).leads[0].dealValue).toBeUndefined();
+    },
+  );
 
   it("AUDIT §7.20 shadow (pins current behavior — delete when price validation lands)", async () => {
     const h = await useTempStore();
     await h.seed([makeLead({ id: "lf-1" })]);
     const { POST } = await dealRoute();
 
-    const { lead } = (await (await post(POST, { id: "lf-1", action: "lock", price: -100 })).json()) as { lead: Lead };
+    const { lead } = (await (
+      await post(POST, { id: "lf-1", action: "lock", price: -100 })
+    ).json()) as { lead: Lead };
     expect(lead.dealValue).toBe(-100); // persisted — PipelinePanel totals happily sum it
 
-    const { lead: lead2 } = (await (await post(POST, { id: "lf-1", action: "lock", price: 1e12 })).json()) as { lead: Lead };
+    const { lead: lead2 } = (await (
+      await post(POST, { id: "lf-1", action: "lock", price: 1e12 })
+    ).json()) as { lead: Lead };
     expect(lead2.dealValue).toBe(1e12);
     expect((await h.readRawDb()).leads[0].dealValue).toBe(1e12);
   });
@@ -1536,7 +1712,7 @@ describe("AUDIT §6.2 — unauthenticated open relay through the operator's iden
       subject: "Whatever the attacker wants",
       text: "arbitrary content, no auth, no origin check (§6.6), no rate limit (§6.10)",
     });
-    expect((await res.json() as { to: string }).to).toBe("victim@example.com");
+    expect(((await res.json()) as { to: string }).to).toBe("victim@example.com");
   });
 
   it("an unknown lead id does not stop the send either (getLead → undefined, `to` still wins)", async () => {
@@ -1544,7 +1720,12 @@ describe("AUDIT §6.2 — unauthenticated open relay through the operator's iden
     const { POST } = await sendRoute();
     stubSmtp();
 
-    const res = await post(POST, { id: "lf-ghost", to: "victim@example.com", subject: "s", body: "b" });
+    const res = await post(POST, {
+      id: "lf-ghost",
+      to: "victim@example.com",
+      subject: "s",
+      body: "b",
+    });
 
     expect(res.status).toBe(200);
     expect(sendMailMock).toHaveBeenCalledTimes(1);
@@ -1568,11 +1749,15 @@ describe("POST /api/outreach/send — transport configuration and payload", () =
 
     stubSmtp("587");
     await post(POST, { id: "lf-1", subject: "s", body: "b" });
-    expect(createTransportMock).toHaveBeenLastCalledWith(expect.objectContaining({ port: 587, secure: false }));
+    expect(createTransportMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ port: 587, secure: false }),
+    );
 
     stubSmtp(); // unset
     await post(POST, { id: "lf-1", subject: "s", body: "b" });
-    expect(createTransportMock).toHaveBeenLastCalledWith(expect.objectContaining({ port: 587, secure: false }));
+    expect(createTransportMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ port: 587, secure: false }),
+    );
   });
 
   it("falls back to the stored lead's email when `to` is absent (or an empty string)", async () => {
@@ -1592,7 +1777,9 @@ describe("POST /api/outreach/send — transport configuration and payload", () =
       expect.objectContaining({ to: "care@sharmadental.in" }),
     );
     // `from` falls back to the SMTP user when MAIL_FROM is unset:
-    expect(sendMailMock).toHaveBeenLastCalledWith(expect.objectContaining({ from: "user@test.local" }));
+    expect(sendMailMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from: "user@test.local" }),
+    );
   });
 
   it("returns { ok, messageId, to } on success", async () => {
@@ -1605,21 +1792,26 @@ describe("POST /api/outreach/send — transport configuration and payload", () =
     const res = await post(POST, { id: "lf-1", subject: "s", body: "b" });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, messageId: "<generated@test.local>", to: "care@sharmadental.in" });
+    expect(await res.json()).toEqual({
+      ok: true,
+      messageId: "<generated@test.local>",
+      to: "care@sharmadental.in",
+    });
   });
 
-  it.each([
-    [undefined as unknown as string, "no lead at all"],
-  ])("400 when there is no recipient (%s)", async (_label) => {
-    await useTempStore();
-    const { POST } = await sendRoute();
-    stubSmtp();
+  it.each([[undefined as unknown as string, "no lead at all"]])(
+    "400 when there is no recipient (%s)",
+    async (_label) => {
+      await useTempStore();
+      const { POST } = await sendRoute();
+      stubSmtp();
 
-    const res = await post(POST, { id: "lf-ghost", subject: "s", body: "b" });
+      const res = await post(POST, { id: "lf-ghost", subject: "s", body: "b" });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "No email address on this lead." });
-  });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "No email address on this lead." });
+    },
+  );
 
   it("400 when the lead exists but has no email (and no `to` was given)", async () => {
     const h = await useTempStore();
@@ -1644,7 +1836,9 @@ describe("POST /api/outreach/send — transport configuration and payload", () =
     const res = await post(POST, { id: "lf-1", subject: "s", body: "b" });
 
     expect(res.status).toBe(502);
-    expect((await res.json() as { error: string }).error).toBe("SMTP send failed: relay access denied");
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "SMTP send failed: relay access denied",
+    );
   });
 });
 
@@ -1709,7 +1903,13 @@ describe("POST /api/enrich", () => {
     //   !lead.whatsapp && lead.phone && /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))
     const h = await useTempStore();
     await h.seed([
-      makeLead({ id: "lf-1", name: "Acme Traders", category: undefined, phone: "+91 98765 43210", score: 0 }),
+      makeLead({
+        id: "lf-1",
+        name: "Acme Traders",
+        category: undefined,
+        phone: "+91 98765 43210",
+        score: 0,
+      }),
     ]);
     const mock = installFetchMock(); // no website → the engine fetches nothing; route still promotes
     const { POST } = await enrichRoute();
@@ -1719,7 +1919,7 @@ describe("POST /api/enrich", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { lead: Lead; found: Record<string, string> | null };
     expect(body.lead.whatsapp).toBe("919876543210"); // digits-only promotion
-    expect(body.found).toBeNull();                  // engine patch was {} → found is null
+    expect(body.found).toBeNull(); // engine patch was {} → found is null
     // re-scored after the effective field change: phone (+18) + no website (+14)
     expect(body.lead.score).toBe(32);
     expect(body.lead.scoreReason).toBe("phone (+18), no website — big opportunity (+14)");
@@ -1729,11 +1929,15 @@ describe("POST /api/enrich", () => {
 
   it("does NOT promote a non-Indian phone (10-digit local number fails the regex)", async () => {
     const h = await useTempStore();
-    await h.seed([makeLead({ id: "lf-1", name: "Acme Traders", category: undefined, phone: "1800 000 000" })]);
+    await h.seed([
+      makeLead({ id: "lf-1", name: "Acme Traders", category: undefined, phone: "1800 000 000" }),
+    ]);
     installFetchMock();
     const { POST } = await enrichRoute();
 
-    const { lead } = (await (await POST(jsonRequest("/enrich", { id: "lf-1" }))).json()) as { lead: Lead };
+    const { lead } = (await (await POST(jsonRequest("/enrich", { id: "lf-1" }))).json()) as {
+      lead: Lead;
+    };
 
     expect(lead.whatsapp).toBeUndefined();
   });
@@ -1741,12 +1945,20 @@ describe("POST /api/enrich", () => {
   it("never overwrites an existing whatsapp, even for a valid Indian phone", async () => {
     const h = await useTempStore();
     await h.seed([
-      makeLead({ id: "lf-1", name: "Acme Traders", category: undefined, phone: "+919876543210", whatsapp: "9999999999" }),
+      makeLead({
+        id: "lf-1",
+        name: "Acme Traders",
+        category: undefined,
+        phone: "+919876543210",
+        whatsapp: "9999999999",
+      }),
     ]);
     installFetchMock();
     const { POST } = await enrichRoute();
 
-    const { lead } = (await (await POST(jsonRequest("/enrich", { id: "lf-1" }))).json()) as { lead: Lead };
+    const { lead } = (await (await POST(jsonRequest("/enrich", { id: "lf-1" }))).json()) as {
+      lead: Lead;
+    };
 
     expect(lead.whatsapp).toBe("9999999999"); // guard: !lead.whatsapp
   });
@@ -1754,12 +1966,20 @@ describe("POST /api/enrich", () => {
   it("applies the engine patch, reports it in `found`, and re-scores", async () => {
     const h = await useTempStore();
     await h.seed([
-      makeLead({ id: "lf-1", name: "Acme Traders", category: undefined, website: "acmedental.in", score: 0 }),
+      makeLead({
+        id: "lf-1",
+        name: "Acme Traders",
+        category: undefined,
+        website: "acmedental.in",
+        score: 0,
+      }),
     ]);
     const mock = installFetchMock();
     mock.on(
       /acmedental\.in/,
-      htmlResponse("<html><body><p>mail care@acmedental.in</p><a href='https://instagram.com/acmetraders'>ig</a></body></html>"),
+      htmlResponse(
+        "<html><body><p>mail care@acmedental.in</p><a href='https://instagram.com/acmetraders'>ig</a></body></html>",
+      ),
     );
     const { POST } = await enrichRoute();
 
@@ -1787,7 +2007,12 @@ describe("POST /api/audit", () => {
   it("attaches the audit and RE-SCORES the lead (slow site: 4 → 8, 'slow site (+8)')", async () => {
     const h = await useTempStore();
     await h.seed([
-      makeLead({ id: "lf-1", website: "https://acmedental.in", score: 4, scoreReason: "limited data — enrich for accuracy" }),
+      makeLead({
+        id: "lf-1",
+        website: "https://acmedental.in",
+        score: 4,
+        scoreReason: "limited data — enrich for accuracy",
+      }),
     ]);
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-29T06:00:00.000Z") });
     const mock = installFetchMock();
@@ -1819,7 +2044,10 @@ describe("POST /api/audit", () => {
     });
     const { POST } = await auditRoute();
 
-    const body = (await (await POST(jsonRequest("/audit", { id: "lf-1" }))).json()) as { lead: Lead; audit: NonNullable<Lead["audit"]> };
+    const body = (await (await POST(jsonRequest("/audit", { id: "lf-1" }))).json()) as {
+      lead: Lead;
+      audit: NonNullable<Lead["audit"]>;
+    };
 
     expect(body.audit.ok).toBe(false);
     expect(body.audit.estLeakPerMonth).toBe(28000); // the fabricated dead-link figure
@@ -1921,7 +2149,7 @@ describe("store mechanics (§5.2)", () => {
 
 ### 3.i `tests/security/hardening.test.ts` (complete)
 
-The P0 security patches from the audit roadmap (§12), expressed as **tombstones**: each `it.fails` states the DESIRED hardened behavior and fails today; each is paired with a *shadow* test that pins today's vulnerable behavior so the day the patch lands, one commit turns the tombstone green and the shadow red (delete the shadow then). No real network is ever touched — the fetch mock records what *would* have gone out.
+The P0 security patches from the audit roadmap (§12), expressed as **tombstones**: each `it.fails` states the DESIRED hardened behavior and fails today; each is paired with a _shadow_ test that pins today's vulnerable behavior so the day the patch lands, one commit turns the tombstone green and the shadow red (delete the shadow then). No real network is ever touched — the fetch mock records what _would_ have gone out.
 
 ```ts
 // tests/security/hardening.test.ts
@@ -1942,9 +2170,9 @@ import type { Lead } from "@/lib/types";
 afterEach(releaseTempStore);
 
 const INTERNAL_TARGETS = [
-  "http://127.0.0.1:6379/",                      // loopback (local Redis-style service)
-  "http://169.254.169.254/latest/meta-data/",    // cloud metadata endpoint
-  "http://192.168.31.1/",                        // LAN router admin
+  "http://127.0.0.1:6379/", // loopback (local Redis-style service)
+  "http://169.254.169.254/latest/meta-data/", // cloud metadata endpoint
+  "http://192.168.31.1/", // LAN router admin
 ];
 
 describe("P0 #1 — authentication (§6.1: no auth anywhere)", () => {
@@ -1975,7 +2203,10 @@ describe("P0 #1 — authentication (§6.1: no auth anywhere)", () => {
     await h.seed([makeLead({ id: "lf-1" })]);
     const { DELETE } = await importRoute(() => import("@/app/api/leads/[id]/route"));
 
-    const res = await DELETE(new Request(`${API}/leads/lf-1`, { method: "DELETE" }), routeCtx("lf-1"));
+    const res = await DELETE(
+      new Request(`${API}/leads/lf-1`, { method: "DELETE" }),
+      routeCtx("lf-1"),
+    );
 
     expect(res.status).toBe(401);
     expect((await h.readRawDb()).leads).toHaveLength(1); // nothing destroyed
@@ -1986,7 +2217,10 @@ describe("P0 #1 — authentication (§6.1: no auth anywhere)", () => {
     await h.seed([makeLead({ id: "lf-1" })]);
     const { DELETE } = await importRoute(() => import("@/app/api/leads/[id]/route"));
 
-    const res = await DELETE(new Request(`${API}/leads/lf-1`, { method: "DELETE" }), routeCtx("lf-1"));
+    const res = await DELETE(
+      new Request(`${API}/leads/lf-1`, { method: "DELETE" }),
+      routeCtx("lf-1"),
+    );
 
     expect(res.status).toBe(200);
     expect((await h.readRawDb()).leads).toHaveLength(0);
@@ -1994,24 +2228,29 @@ describe("P0 #1 — authentication (§6.1: no auth anywhere)", () => {
 });
 
 describe("P0 #2 — SSRF guard (§6.3: crawl/enrich/audit fetch attacker-controlled URLs)", () => {
-  it.fails("crawl REJECTS loopback / link-local / private targets with a 400 and performs NO fetch", async () => {
-    await useTempStore();
-    const mock = installFetchMock();
-    const { POST } = await importRoute(() => import("@/app/api/hunt/route"));
+  it.fails(
+    "crawl REJECTS loopback / link-local / private targets with a 400 and performs NO fetch",
+    async () => {
+      await useTempStore();
+      const mock = installFetchMock();
+      const { POST } = await importRoute(() => import("@/app/api/hunt/route"));
 
-    for (const url of INTERNAL_TARGETS) {
-      const res = await POST(jsonRequest("/hunt", { mode: "crawl", url }));
-      expect(res.status, url).toBe(400); // desired: scheme allowlist + private-range block
-    }
-    expect(mock.calls).toHaveLength(0); // desired: nothing ever left the process
-  });
+      for (const url of INTERNAL_TARGETS) {
+        const res = await POST(jsonRequest("/hunt", { mode: "crawl", url }));
+        expect(res.status, url).toBe(400); // desired: scheme allowlist + private-range block
+      }
+      expect(mock.calls).toHaveLength(0); // desired: nothing ever left the process
+    },
+  );
 
   it("shadow (current): every internal target is fetched server-side and its content reflected back", async () => {
     await useTempStore();
     const mock = installFetchMock();
     mock.on(
       /127\.0\.0\.1|169\.254\.169\.254|192\.168\./,
-      htmlResponse("<html><head><title>Router Admin</title></head><body>mail admin@router.local</body></html>"),
+      htmlResponse(
+        "<html><head><title>Router Admin</title></head><body>mail admin@router.local</body></html>",
+      ),
     );
     const { POST } = await importRoute(() => import("@/app/api/hunt/route"));
 
@@ -2028,18 +2267,21 @@ describe("P0 #2 — SSRF guard (§6.3: crawl/enrich/audit fetch attacker-control
     expect(body.candidates[0].email).toBe("admin@router.local");
   });
 
-  it.fails("enrich/audit refuse to detonate a STORED website that points inside the network", async () => {
-    const h = await useTempStore();
-    // The stored website is attacker-settable via POST /api/leads or PATCH (unvalidated, §6.3):
-    await h.seed([makeLead({ id: "lf-1", website: "http://192.168.31.103:3001/api/leads" })]);
-    const mock = installFetchMock();
-    const { POST } = await importRoute(() => import("@/app/api/audit/route"));
+  it.fails(
+    "enrich/audit refuse to detonate a STORED website that points inside the network",
+    async () => {
+      const h = await useTempStore();
+      // The stored website is attacker-settable via POST /api/leads or PATCH (unvalidated, §6.3):
+      await h.seed([makeLead({ id: "lf-1", website: "http://192.168.31.103:3001/api/leads" })]);
+      const mock = installFetchMock();
+      const { POST } = await importRoute(() => import("@/app/api/audit/route"));
 
-    const res = await POST(jsonRequest("/audit", { id: "lf-1" }));
+      const res = await POST(jsonRequest("/audit", { id: "lf-1" }));
 
-    expect(res.status).toBe(400); // desired: destination validated at fetch time
-    expect(mock.calls).toHaveLength(0);
-  });
+      expect(res.status).toBe(400); // desired: destination validated at fetch time
+      expect(mock.calls).toHaveLength(0);
+    },
+  );
 
   it("shadow (current): the stored internal URL is fetched — and audit's ms/title make a timing oracle", async () => {
     const h = await useTempStore();
@@ -2047,7 +2289,9 @@ describe("P0 #2 — SSRF guard (§6.3: crawl/enrich/audit fetch attacker-control
     const mock = installFetchMock();
     mock.on(
       /192\.168\.31\.103/,
-      htmlResponse("<html><head><title>LeadForge — internal</title></head><body>hello neighbor</body></html>"),
+      htmlResponse(
+        "<html><head><title>LeadForge — internal</title></head><body>hello neighbor</body></html>",
+      ),
     );
     const { POST } = await importRoute(() => import("@/app/api/audit/route"));
 
@@ -2057,7 +2301,7 @@ describe("P0 #2 — SSRF guard (§6.3: crawl/enrich/audit fetch attacker-control
     expect(mock.callTo("192.168.31.103")).toBeDefined();
     const { audit } = (await res.json()) as { audit: NonNullable<Lead["audit"]> };
     expect(audit.title).toBe("LeadForge — internal"); // internal response content leaks into the UI
-    expect(typeof audit.ms).toBe("number");           // a live timing oracle for port/host probing
+    expect(typeof audit.ms).toBe("number"); // a live timing oracle for port/host probing
   });
 });
 
@@ -2094,7 +2338,7 @@ describe("P0 #3 — Overpass QL injection (§6.4: escapeRe does not escape quote
 });
 ```
 
-> Note the shadow SSRF tests intentionally demonstrate the *capabilities* (internal fetch + content reflection + timing oracle) rather than hammering real infrastructure — everything is intercepted by the fetch mock, and the mock **throws on a miss**, so a regression that escapes to the real network fails the test loudly.
+> Note the shadow SSRF tests intentionally demonstrate the _capabilities_ (internal fetch + content reflection + timing oracle) rather than hammering real infrastructure — everything is intercepted by the fetch mock, and the mock **throws on a miss**, so a regression that escapes to the real network fails the test loudly.
 
 ---
 
@@ -2116,7 +2360,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["tests/**/*.test.{ts,tsx}"],   // widened for component tests
+    include: ["tests/**/*.test.{ts,tsx}"], // widened for component tests
     setupFiles: ["tests/setup.ts"],
     restoreMocks: true,
     testTimeout: 15000,
@@ -2140,7 +2384,7 @@ export default defineConfig({
 });
 ```
 
-**Component-suite conventions** (repeated at the top of each file): `afterEach(cleanup)` is mandatory because vitest `globals` are off (RTL's auto-cleanup hooks the *global* afterEach); `server.listen({ onUnhandledRequest: "error" })` makes any component fetch outside the MSW graph fail loudly; `Element.prototype.scrollIntoView` is polyfilled (jsdom lacks it; `InboxPanel` scrolls on every chat change); confetti debris is cleared from `document.body` between tests.
+**Component-suite conventions** (repeated at the top of each file): `afterEach(cleanup)` is mandatory because vitest `globals` are off (RTL's auto-cleanup hooks the _global_ afterEach); `server.listen({ onUnhandledRequest: "error" })` makes any component fetch outside the MSW graph fail loudly; `Element.prototype.scrollIntoView` is polyfilled (jsdom lacks it; `InboxPanel` scrolls on every chat change); confetti debris is cleared from `document.body` between tests.
 
 The components fetch **relative** URLs (`fetch("/api/leads")`); under the vitest jsdom environment those resolve against `http://localhost:3000/`, and the MSW handlers below match them by path — no base-URL juggling.
 
@@ -2201,12 +2445,18 @@ describe("RadarPanel — hunt flow", () => {
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     const post = state.calls.find((c) => c.method === "POST" && c.path === "/api/leads");
     expect(post).toBeDefined();
-    expect((post!.body as { candidates: { id: string }[] }).candidates.map((c) => c.id)).toEqual(["c-2"]);
+    expect((post!.body as { candidates: { id: string }[] }).candidates.map((c) => c.id)).toEqual([
+      "c-2",
+    ]);
     expect(await screen.findByText("Radar is idle")).toBeTruthy(); // results cleared after add
   });
 
   it("shows the error banner when the hunt fails (the one path that DOES check res.ok)", async () => {
-    server.use(http.post("/api/hunt", () => HttpResponse.json({ error: "Maps index exploded" }, { status: 500 })));
+    server.use(
+      http.post("/api/hunt", () =>
+        HttpResponse.json({ error: "Maps index exploded" }, { status: 500 }),
+      ),
+    );
     renderPanel();
 
     await user.type(screen.getByPlaceholderText("e.g. dentist, salon, cafe"), "dentist");
@@ -2219,22 +2469,33 @@ describe("RadarPanel — hunt flow", () => {
 });
 
 describe("AUDIT §7.11 — manual add and bulk add ignore res.ok", () => {
-  it.fails("§7.11 (desired): a failed manual add surfaces the server error and does NOT call onAdded", async () => {
-    server.use(http.post("/api/leads", () => HttpResponse.json({ error: "name is required" }, { status: 400 })));
-    const onAdded = vi.fn();
-    render(<RadarPanel onAdded={onAdded} />);
+  it.fails(
+    "§7.11 (desired): a failed manual add surfaces the server error and does NOT call onAdded",
+    async () => {
+      server.use(
+        http.post("/api/leads", () =>
+          HttpResponse.json({ error: "name is required" }, { status: 400 }),
+        ),
+      );
+      const onAdded = vi.fn();
+      render(<RadarPanel onAdded={onAdded} />);
 
-    await user.click(screen.getByRole("button", { name: "Manual" }));
-    const inputs = screen.getAllByRole("textbox"); // manual form order: name, phone, email, instagram, website
-    await user.type(inputs[0], "Some Biz");
-    await user.click(screen.getByRole("button", { name: /Add lead/ }));
+      await user.click(screen.getByRole("button", { name: "Manual" }));
+      const inputs = screen.getAllByRole("textbox"); // manual form order: name, phone, email, instagram, website
+      await user.type(inputs[0], "Some Biz");
+      await user.click(screen.getByRole("button", { name: /Add lead/ }));
 
-    expect(onAdded).not.toHaveBeenCalled();            // ← FAILS TODAY: onAdded() runs unconditionally
-    expect(screen.getByText(/name is required/)).toBeTruthy(); // ← FAILS TODAY: no error surface
-  });
+      expect(onAdded).not.toHaveBeenCalled(); // ← FAILS TODAY: onAdded() runs unconditionally
+      expect(screen.getByText(/name is required/)).toBeTruthy(); // ← FAILS TODAY: no error surface
+    },
+  );
 
   it("§7.11 shadow (current): a 400 manual add is celebrated as success — form cleared, onAdded fired, zero feedback", async () => {
-    server.use(http.post("/api/leads", () => HttpResponse.json({ error: "name is required" }, { status: 400 })));
+    server.use(
+      http.post("/api/leads", () =>
+        HttpResponse.json({ error: "name is required" }, { status: 400 }),
+      ),
+    );
     const onAdded = vi.fn();
     render(<RadarPanel onAdded={onAdded} />);
 
@@ -2244,28 +2505,35 @@ describe("AUDIT §7.11 — manual add and bulk add ignore res.ok", () => {
     await user.click(screen.getByRole("button", { name: /Add lead/ }));
 
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1)); // treated as success
-    expect(screen.queryByText(/name is required/)).toBeNull();     // the 400 is invisible
+    expect(screen.queryByText(/name is required/)).toBeNull(); // the 400 is invisible
     expect((screen.getAllByRole("textbox")[0] as HTMLInputElement).value).toBe(""); // form wiped — user data lost too
   });
 
-  it.fails("§7.11 (desired): a failed bulk add keeps the results and reports the error", async () => {
-    state.huntCandidates = [makeCandidate({ id: "c-1", name: "Sharma Dental Care" })];
-    server.use(http.post("/api/leads", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
-    renderPanel();
+  it.fails(
+    "§7.11 (desired): a failed bulk add keeps the results and reports the error",
+    async () => {
+      state.huntCandidates = [makeCandidate({ id: "c-1", name: "Sharma Dental Care" })];
+      server.use(
+        http.post("/api/leads", () => HttpResponse.json({ error: "disk full" }, { status: 500 })),
+      );
+      renderPanel();
 
-    await user.type(screen.getByPlaceholderText("e.g. dentist, salon, cafe"), "dentist");
-    await user.type(screen.getByPlaceholderText("e.g. Agra"), "Pune");
-    await user.click(screen.getByRole("button", { name: /Hunt leads/ }));
-    await screen.findByText("Sharma Dental Care");
-    await user.click(screen.getByRole("button", { name: /Add selected to pipeline/ }));
+      await user.type(screen.getByPlaceholderText("e.g. dentist, salon, cafe"), "dentist");
+      await user.type(screen.getByPlaceholderText("e.g. Agra"), "Pune");
+      await user.click(screen.getByRole("button", { name: /Hunt leads/ }));
+      await screen.findByText("Sharma Dental Care");
+      await user.click(screen.getByRole("button", { name: /Add selected to pipeline/ }));
 
-    expect(screen.getByText("Sharma Dental Care")).toBeTruthy(); // ← FAILS TODAY: results are wiped
-    expect(screen.getByText(/disk full/)).toBeTruthy();          // ← FAILS TODAY: no error shown
-  });
+      expect(screen.getByText("Sharma Dental Care")).toBeTruthy(); // ← FAILS TODAY: results are wiped
+      expect(screen.getByText(/disk full/)).toBeTruthy(); // ← FAILS TODAY: no error shown
+    },
+  );
 
   it("§7.11 shadow (current): a 500 bulk add silently clears the list as if the leads were saved", async () => {
     state.huntCandidates = [makeCandidate({ id: "c-1", name: "Sharma Dental Care" })];
-    server.use(http.post("/api/leads", () => HttpResponse.json({ error: "disk full" }, { status: 500 })));
+    server.use(
+      http.post("/api/leads", () => HttpResponse.json({ error: "disk full" }, { status: 500 })),
+    );
     const onAdded = vi.fn();
     render(<RadarPanel onAdded={onAdded} />);
 
@@ -2327,13 +2595,21 @@ describe("InboxPanel — optimistic send (§7.10)", () => {
     server.use(
       http.post("/api/chat", async () => {
         await gated; // hold the server response — anything visible now is client-side only
-        return HttpResponse.json({ reply: "DealLock: understood.", locked: false, stage: "negotiating", chat: [] });
+        return HttpResponse.json({
+          reply: "DealLock: understood.",
+          locked: false,
+          stage: "negotiating",
+          chat: [],
+        });
       }),
     );
     const refresh = vi.fn(async () => {});
     render(<InboxPanel leads={leadsWithChat()} refresh={refresh} focusId="lf-1" />);
 
-    await user.type(screen.getByPlaceholderText(/Paste prospect reply/), "we need this cheap{Enter}");
+    await user.type(
+      screen.getByPlaceholderText(/Paste prospect reply/),
+      "we need this cheap{Enter}",
+    );
 
     // The optimistic bubble exists BEFORE the server answered (lead.chat.push + setSelId(selId)):
     expect(screen.getByText("we need this cheap")).toBeTruthy();
@@ -2346,19 +2622,28 @@ describe("InboxPanel — optimistic send (§7.10)", () => {
     expect(screen.getByText("we need this cheap")).toBeTruthy();
   });
 
-  it.fails("§7.10 (desired): a failed send shows an error and rolls the optimistic bubble back", async () => {
-    server.use(http.post("/api/chat", () => HttpResponse.json({ error: "server refused" }, { status: 500 })));
-    const refresh = vi.fn(async () => {});
-    render(<InboxPanel leads={leadsWithChat()} refresh={refresh} focusId="lf-1" />);
+  it.fails(
+    "§7.10 (desired): a failed send shows an error and rolls the optimistic bubble back",
+    async () => {
+      server.use(
+        http.post("/api/chat", () =>
+          HttpResponse.json({ error: "server refused" }, { status: 500 }),
+        ),
+      );
+      const refresh = vi.fn(async () => {});
+      render(<InboxPanel leads={leadsWithChat()} refresh={refresh} focusId="lf-1" />);
 
-    await user.type(screen.getByPlaceholderText(/Paste prospect reply/), "please confirm{Enter}");
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
+      await user.type(screen.getByPlaceholderText(/Paste prospect reply/), "please confirm{Enter}");
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
 
-    expect(screen.getByText(/could not be sent|server refused/i)).toBeTruthy(); // ← FAILS TODAY: no error UI exists
-  });
+      expect(screen.getByText(/could not be sent|server refused/i)).toBeTruthy(); // ← FAILS TODAY: no error UI exists
+    },
+  );
 
   it("§7.10 shadow (current): no error is shown and the phantom bubble lingers in mutated props state", async () => {
-    server.use(http.post("/api/chat", () => HttpResponse.json({ error: "server refused" }, { status: 500 })));
+    server.use(
+      http.post("/api/chat", () => HttpResponse.json({ error: "server refused" }, { status: 500 })),
+    );
     const refresh = vi.fn(async () => {});
     const initial = leadsWithChat();
     const { rerender } = render(<InboxPanel leads={initial} refresh={refresh} focusId="lf-1" />);
@@ -2366,8 +2651,8 @@ describe("InboxPanel — optimistic send (§7.10)", () => {
     await user.type(screen.getByPlaceholderText(/Paste prospect reply/), "please confirm{Enter}");
     await waitFor(() => expect(refresh).toHaveBeenCalled());
 
-    expect(screen.queryByText(/server refused/i)).toBeNull();      // the 500 is invisible
-    expect(screen.getByText("please confirm")).toBeTruthy();       // phantom bubble — pushed into the props' array
+    expect(screen.queryByText(/server refused/i)).toBeNull(); // the 500 is invisible
+    expect(screen.getByText("please confirm")).toBeTruthy(); // phantom bubble — pushed into the props' array
     // …and the moment the parent refresh() swaps in server state (a fresh array), it is
     // silently erased — the user believes the message was sent (§7.10's second half):
     const serverCopy = leadsWithChat(); // chat: [] — the server never saw the message
@@ -2380,17 +2665,27 @@ describe("InboxPanel — lock theater (§7.15)", () => {
   it("a locked reply fires confetti and opens the 'digital contract' modal with the deal data", async () => {
     server.use(
       http.post("/api/chat", () =>
-        HttpResponse.json({ reply: "Locking it in!", locked: true, dealId: "LF-TST001", dealValue: 14999, stage: "won", chat: [] }),
+        HttpResponse.json({
+          reply: "Locking it in!",
+          locked: true,
+          dealId: "LF-TST001",
+          dealValue: 14999,
+          stage: "won",
+          chat: [],
+        }),
       ),
     );
     const refresh = vi.fn(async () => {});
     render(<InboxPanel leads={leadsWithChat()} refresh={refresh} focusId="lf-1" />);
 
-    await user.type(screen.getByPlaceholderText(/Paste prospect reply/), "ok send the contract{Enter}");
+    await user.type(
+      screen.getByPlaceholderText(/Paste prospect reply/),
+      "ok send the contract{Enter}",
+    );
 
     expect(await screen.findByText("Deal Locked — Digital Contract")).toBeTruthy();
     expect(screen.getByText("LF-TST001")).toBeTruthy();
-    expect(screen.getByText("₹14,999")).toBeTruthy();           // toLocaleString("en-IN")
+    expect(screen.getByText("₹14,999")).toBeTruthy(); // toLocaleString("en-IN")
     expect(screen.getByText("DealLock AI™ · Aarav × ox-alpha")).toBeTruthy(); // the "signature"
     expect(document.body.querySelectorAll(".confetti-piece")).toHaveLength(80); // fireConfetti()
     await waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -2468,7 +2763,10 @@ const renderPanel = (leads: Lead[]) => {
 };
 
 const cardOf = (name: string): HTMLElement => {
-  const article = screen.getAllByText(name).map((el) => el.closest("article")).find(Boolean)!;
+  const article = screen
+    .getAllByText(name)
+    .map((el) => el.closest("article"))
+    .find(Boolean)!;
   return article as HTMLElement;
 };
 
@@ -2485,7 +2783,9 @@ describe("PipelinePanel — stage clamping", () => {
   });
 
   it("an advancing 'won' lead lands on 'lost' (STAGES puts lost AFTER won — pinned quirk)", async () => {
-    const { refresh } = renderPanel([makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 })]);
+    const { refresh } = renderPanel([
+      makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 }),
+    ]);
 
     await user.click(within(cardOf("Sharma Dental Care")).getByTitle("Advance"));
 
@@ -2495,16 +2795,19 @@ describe("PipelinePanel — stage clamping", () => {
 });
 
 describe("AUDIT §7.14 — demoting a won deal leaves its deal fields attached", () => {
-  it.fails("§7.14 (desired): won → negotiating ALSO clears the deal via the reopen action", async () => {
-    renderPanel([makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 })]);
+  it.fails(
+    "§7.14 (desired): won → negotiating ALSO clears the deal via the reopen action",
+    async () => {
+      renderPanel([makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 })]);
 
-    await user.click(within(cardOf("Sharma Dental Care")).getByTitle("Move back"));
-    await waitFor(() => expect(state.calls.some((c) => c.method === "PATCH")).toBe(true));
+      await user.click(within(cardOf("Sharma Dental Care")).getByTitle("Move back"));
+      await waitFor(() => expect(state.calls.some((c) => c.method === "PATCH")).toBe(true));
 
-    // desired: the panel follows the stage demotion with a deal-field cleanup
-    const reopen = state.calls.find((c) => c.path === "/api/deal");
-    expect(reopen!.body).toEqual({ id: "lf-1", action: "reopen" }); // ← FAILS TODAY: no such call is ever made
-  });
+      // desired: the panel follows the stage demotion with a deal-field cleanup
+      const reopen = state.calls.find((c) => c.path === "/api/deal");
+      expect(reopen!.body).toEqual({ id: "lf-1", action: "reopen" }); // ← FAILS TODAY: no such call is ever made
+    },
+  );
 
   it("§7.14 shadow (current): move() sends ONLY { stageTo } — dealId/dealValue travel to negotiating", async () => {
     const leads = [makeLead({ id: "lf-1", stage: "won", dealId: "LF-ABC123", dealValue: 14999 })];
@@ -2585,18 +2888,26 @@ afterEach(() => {
 afterAll(() => server.close());
 
 const twoLeads = (): Lead[] => [
-  makeLead({ id: "lf-1", name: "Sharma Dental Care", stage: "contacted", scoreReason: "email found (+25), phone (+18)" }),
+  makeLead({
+    id: "lf-1",
+    name: "Sharma Dental Care",
+    stage: "contacted",
+    scoreReason: "email found (+25), phone (+18)",
+  }),
   makeLead({ id: "lf-2", name: "Brush & Blush", stage: "new", website: undefined }),
 ];
 
 const renderPanel = (leads: Lead[] = twoLeads()) => {
   const refresh = vi.fn(async () => {});
   const view = render(<LeadsPanel leads={leads} refresh={refresh} gotoInbox={vi.fn()} />);
-  return { refresh, rerender: (next: Lead[]) => view.rerender(<LeadsPanel leads={next} refresh={refresh} gotoInbox={vi.fn()} />) };
+  return {
+    refresh,
+    rerender: (next: Lead[]) =>
+      view.rerender(<LeadsPanel leads={next} refresh={refresh} gotoInbox={vi.fn()} />),
+  };
 };
 
-const rowOf = (name: string): HTMLElement =>
-  (screen.getByText(name).closest("tr") as HTMLElement);
+const rowOf = (name: string): HTMLElement => screen.getByText(name).closest("tr") as HTMLElement;
 
 describe("LeadsPanel — table rendering", () => {
   it("shows the empty state when there are no leads", () => {
@@ -2634,7 +2945,20 @@ describe("LeadsPanel — one-shot audit", () => {
     // rerender with what the server now holds (audit attached) — the panel was left expanded:
     const audited = twoLeads().map((l) =>
       l.id === "lf-1"
-        ? { ...l, audit: { ok: true, https: true, ms: 600, hasViewport: true, hasCta: true, score: 62, estLeakPerMonth: 25000, notes: [], at: "2026-08-29T06:00:00.000Z" } }
+        ? {
+            ...l,
+            audit: {
+              ok: true,
+              https: true,
+              ms: 600,
+              hasViewport: true,
+              hasCta: true,
+              score: 62,
+              estLeakPerMonth: 25000,
+              notes: [],
+              at: "2026-08-29T06:00:00.000Z",
+            },
+          }
         : l,
     );
     rerender(audited);
@@ -2646,7 +2970,22 @@ describe("LeadsPanel — one-shot audit", () => {
   });
 
   it("a lead WITH an audit never shows the audit button", () => {
-    const audited = [makeLead({ id: "lf-1", audit: { ok: true, https: true, ms: 600, hasViewport: true, hasCta: true, score: 62, estLeakPerMonth: 25000, notes: [], at: "2026-08-29T06:00:00.000Z" } })];
+    const audited = [
+      makeLead({
+        id: "lf-1",
+        audit: {
+          ok: true,
+          https: true,
+          ms: 600,
+          hasViewport: true,
+          hasCta: true,
+          score: 62,
+          estLeakPerMonth: 25000,
+          notes: [],
+          at: "2026-08-29T06:00:00.000Z",
+        },
+      }),
+    ];
     renderPanel(audited);
     expect(screen.queryByRole("button", { name: /Run audit/ })).toBeNull();
   });
@@ -2683,14 +3022,18 @@ describe("AUDIT §7.11 — delete has no confirmation and no failure surface", (
   });
 
   it("§7.11 shadow: a FAILED delete is equally silent — refresh still runs, no error anywhere", async () => {
-    server.use(http.delete("/api/leads/:id", () => HttpResponse.json({ error: "disk on fire" }, { status: 500 })));
+    server.use(
+      http.delete("/api/leads/:id", () =>
+        HttpResponse.json({ error: "disk on fire" }, { status: 500 }),
+      ),
+    );
     const { refresh } = renderPanel();
 
     const row = rowOf("Sharma Dental Care");
     await user.click(within(row).getAllByRole("button").at(-1)!);
 
-    await waitFor(() => expect(refresh).toHaveBeenCalled());   // success and failure look identical
-    expect(screen.queryByText(/disk on fire/i)).toBeNull();    // no error surface
+    await waitFor(() => expect(refresh).toHaveBeenCalled()); // success and failure look identical
+    expect(screen.queryByText(/disk on fire/i)).toBeNull(); // no error surface
     expect(screen.getByText("Sharma Dental Care")).toBeTruthy(); // (lead prop unchanged in this unit view)
   });
 });
@@ -2743,8 +3086,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const boot = () =>
-  render(<Home />); // Home fetches /api/leads itself over MSW
+const boot = () => render(<Home />); // Home fetches /api/leads itself over MSW
 
 const seedTwo = () => {
   state.leads.push(
@@ -2759,7 +3101,7 @@ describe("page.tsx — shell and tab switching", () => {
     boot();
 
     expect(await screen.findByText("Radar is idle")).toBeTruthy(); // Radar panel mounted…
-    expect(screen.getByText("2")).toBeTruthy();                    // …and the Leads badge already counted 2
+    expect(screen.getByText("2")).toBeTruthy(); // …and the Leads badge already counted 2
   });
 
   it("switches between all five panels", async () => {
@@ -2788,7 +3130,7 @@ describe("page.tsx — shell and tab switching", () => {
     const leadsTab = screen.getByRole("button", { name: /Leads/ });
     await user.click(leadsTab);
 
-    expect(leadsTab.className).toContain("bg-indigo-50");  // the class that actually renders
+    expect(leadsTab.className).toContain("bg-indigo-50"); // the class that actually renders
     expect(leadsTab.className).toContain("bg-indigo-soft"); // dead: the theme token is bg-accent-soft.
     // Post-fix action: change the second assertion to toContain("bg-accent-soft").
     expect(leadsTab.className).toContain("font-semibold");
@@ -2938,7 +3280,12 @@ export function createApiServer() {
           { role: "assistant", text: reply, at: now },
         ];
       }
-      return HttpResponse.json({ reply, locked: false, stage: lead?.stage ?? "new", chat: lead?.chat ?? [] });
+      return HttpResponse.json({
+        reply,
+        locked: false,
+        stage: lead?.stage ?? "new",
+        chat: lead?.chat ?? [],
+      });
     }),
 
     http.post("/api/deal", async ({ request }) => {
@@ -2983,7 +3330,11 @@ export function createApiServer() {
     http.post("/api/outreach/send", async ({ request }) => {
       const body = (await request.json()) as { to?: string };
       state.calls.push({ method: "POST", path: "/api/outreach/send", body });
-      return HttpResponse.json({ ok: true, messageId: "<msw@test.local>", to: body.to ?? "care@sharmadental.in" });
+      return HttpResponse.json({
+        ok: true,
+        messageId: "<msw@test.local>",
+        to: body.to ?? "care@sharmadental.in",
+      });
     }),
   );
 
@@ -2997,46 +3348,46 @@ export function createApiServer() {
 
 ### 5.1 Coverage map (Part-2 surfaces)
 
-| File | Tested surfaces | Notes |
-|---|---|---|
-| `src/lib/store.ts` | read/write/seed round-trip, corrupted-file reset (4 corruption shapes), data-dir creation, pretty-print format, uid uniqueness | via `store.test.ts` + every route test's persistence assertions |
-| `api/leads/route.ts` | GET verbatim/empty, bulk add + exact dedupe key (+ website/phone sharp edge, Untitled quirk), manual create (forced source, 400s), O(n²) fs-op pin, §5.3 two-POST race | race is deterministic via `race2` |
-| `api/leads/[id]/route.ts` | appendChat, field loop (recalc list, same-value, unknown key, null overwrite), §7.13 identity+audit tombstone/shadow, stageTo, DELETE + idempotence, 404, §5.3 PATCH-clobber race | clobber scripted with fs gates |
-| `api/hunt/route.ts` | all 5 validation 400s (no fan-out), limit clamp bounds via `out center`, §7.16 NaN tombstone/shadow, §7.21 fallback + note + silent-empty variant, plain-shape hit, search/crawl happy paths, 5× 502 propagation, malformed-JSON 502, maxDuration | engines fully mocked (Part 1 helpers) |
-| `api/chat/route.ts` | append + trim, advance ordering (4 cases incl. never-regress), §7.2 lost→won tombstone/shadow, LF- dealId format, env starter + default, empty-message 400, 404, §7.19 unhandled rejection | Gemini forced off via empty `GEMINI_API_KEY` |
-| `api/deal/route.ts` | lock (default/env/price/existing-id), lose keeps fields, reopen clears + removes keys, §7.20 negative/absurd price tombstone/shadow, unknown-action reopen fallthrough, 404 | |
-| `api/outreach/send/route.ts` | 501 without SMTP (+ no transport built), §6.2 open-relay tombstone/shadow, lead-email fallback incl. `to: ""`, transport config (port/secure/auth), payload/from, success shape, 2× 400, 502 | nodemailer mocked via `vi.hoisted` |
-| `api/enrich/route.ts` | 404, WhatsApp promotion (positive/negative/already-set), re-score + `found` contract, persistence | route-level regex pinned (§4.2) |
-| `api/audit/route.ts` | 404, attach + re-score (slow / dead site), persistence, fake-`Date` latency | |
-| `api/health/route.ts` | shape + fresh ts | |
-| `components/RadarPanel.tsx` | hunt flow end-to-end, error banner, §7.11 manual/bulk tombstones + shadows | MSW |
-| `components/InboxPanel.tsx` | §7.10 optimistic mutation (gated), rollback-absent tombstone + silent-erasure shadow, confetti + contract modal, decide("lock"), won-header state, §7.1 badge | scrollIntoView polyfilled |
-| `components/PipelinePanel.tsx` | stage clamping floor + won→lost quirk, §7.14 tombstone + shadows, en-IN totals, column render | |
-| `components/LeadsPanel.tsx` | table + §7.24 split, one-shot audit, §7.11 delete tombstone + silent-failure shadow, enrich guard/call | |
-| `app/page.tsx` | mount load, 5-tab switching, gotoInbox deep link, badge count, §7.12 dead class | |
-| `components/ui.tsx` | exercised transitively by every component test (chips, pills, `fireConfetti`, `Empty`) | direct unit tests unnecessary at this size |
+| File                           | Tested surfaces                                                                                                                                                                                                                                   | Notes                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `src/lib/store.ts`             | read/write/seed round-trip, corrupted-file reset (4 corruption shapes), data-dir creation, pretty-print format, uid uniqueness                                                                                                                    | via `store.test.ts` + every route test's persistence assertions |
+| `api/leads/route.ts`           | GET verbatim/empty, bulk add + exact dedupe key (+ website/phone sharp edge, Untitled quirk), manual create (forced source, 400s), O(n²) fs-op pin, §5.3 two-POST race                                                                            | race is deterministic via `race2`                               |
+| `api/leads/[id]/route.ts`      | appendChat, field loop (recalc list, same-value, unknown key, null overwrite), §7.13 identity+audit tombstone/shadow, stageTo, DELETE + idempotence, 404, §5.3 PATCH-clobber race                                                                 | clobber scripted with fs gates                                  |
+| `api/hunt/route.ts`            | all 5 validation 400s (no fan-out), limit clamp bounds via `out center`, §7.16 NaN tombstone/shadow, §7.21 fallback + note + silent-empty variant, plain-shape hit, search/crawl happy paths, 5× 502 propagation, malformed-JSON 502, maxDuration | engines fully mocked (Part 1 helpers)                           |
+| `api/chat/route.ts`            | append + trim, advance ordering (4 cases incl. never-regress), §7.2 lost→won tombstone/shadow, LF- dealId format, env starter + default, empty-message 400, 404, §7.19 unhandled rejection                                                        | Gemini forced off via empty `GEMINI_API_KEY`                    |
+| `api/deal/route.ts`            | lock (default/env/price/existing-id), lose keeps fields, reopen clears + removes keys, §7.20 negative/absurd price tombstone/shadow, unknown-action reopen fallthrough, 404                                                                       |                                                                 |
+| `api/outreach/send/route.ts`   | 501 without SMTP (+ no transport built), §6.2 open-relay tombstone/shadow, lead-email fallback incl. `to: ""`, transport config (port/secure/auth), payload/from, success shape, 2× 400, 502                                                      | nodemailer mocked via `vi.hoisted`                              |
+| `api/enrich/route.ts`          | 404, WhatsApp promotion (positive/negative/already-set), re-score + `found` contract, persistence                                                                                                                                                 | route-level regex pinned (§4.2)                                 |
+| `api/audit/route.ts`           | 404, attach + re-score (slow / dead site), persistence, fake-`Date` latency                                                                                                                                                                       |                                                                 |
+| `api/health/route.ts`          | shape + fresh ts                                                                                                                                                                                                                                  |                                                                 |
+| `components/RadarPanel.tsx`    | hunt flow end-to-end, error banner, §7.11 manual/bulk tombstones + shadows                                                                                                                                                                        | MSW                                                             |
+| `components/InboxPanel.tsx`    | §7.10 optimistic mutation (gated), rollback-absent tombstone + silent-erasure shadow, confetti + contract modal, decide("lock"), won-header state, §7.1 badge                                                                                     | scrollIntoView polyfilled                                       |
+| `components/PipelinePanel.tsx` | stage clamping floor + won→lost quirk, §7.14 tombstone + shadows, en-IN totals, column render                                                                                                                                                     |                                                                 |
+| `components/LeadsPanel.tsx`    | table + §7.24 split, one-shot audit, §7.11 delete tombstone + silent-failure shadow, enrich guard/call                                                                                                                                            |                                                                 |
+| `app/page.tsx`                 | mount load, 5-tab switching, gotoInbox deep link, badge count, §7.12 dead class                                                                                                                                                                   |                                                                 |
+| `components/ui.tsx`            | exercised transitively by every component test (chips, pills, `fireConfetti`, `Empty`)                                                                                                                                                            | direct unit tests unnecessary at this size                      |
 
 ### 5.2 Part-2 known-bug pin registry (what flips when the P0/P1 fixes land)
 
-| Audit ref | Bug | Test location | Current pin | Post-fix action |
-|---|---|---|---|---|
-| §5.3 | lost append / PATCH clobber / silent corruption reset | `leads.test.ts`, `leads-id.test.ts`, `store.test.ts` | races pinned as current; corruption reset pinned as current | Add a store lock/atomic rename → races become impossible: restructure to assert serialization (keep tests, they then document the fix); corruption must surface an error instead of `[]` |
-| §6.1 | no auth on any route | `hardening.test.ts` | `it.fails` (401 desired) + shadows pin 200/destroyed | Token check lands → tombstones go green → delete the two shadows |
-| §6.2 | open relay via `to` | `outreach-send.test.ts` | `it.fails` + shadow pins verbatim `to` | Allowlist `to` → tombstone green → delete shadow |
-| §6.3 | SSRF in crawl/enrich/audit | `hardening.test.ts` | `it.fails` (400/no-fetch desired) + shadows pin internal fetch + content reflection + ms oracle | Host allowlist → flip; keep the read-primitive assertions as the new negative tests |
-| §6.4 | Overpass QL injection | `hardening.test.ts` (route level), Part 1 `hunt.test.ts` (engine level) | raw payload reaches the QL, pinned at both layers | Reject/escape `"` → both tombstone-style assertions flip (instructions inline) |
-| §7.1 | badge keyed to `NEXT_PUBLIC_GEMINI` | `inbox-panel.test.tsx` | both env states pinned | Reconcile variable names → update the stub in the hiding test |
-| §7.2 | lost → won via `indexOf("lost") === -1` | `chat.test.ts` | `it.fails` + shadow pins stage/dealId/dealValue | Special-case `lost` → tombstone green → delete shadow |
-| §7.10 | optimistic bubble, no rollback, silent erasure | `inbox-panel.test.tsx` | `it.fails` (error+rollback desired) + shadows pin phantom bubble + silent erasure | Add catch + rollback → tombstone green → delete shadows |
-| §7.11 | `res.ok` ignored on manual/bulk add, enrich, delete; no delete confirmation | `radar-panel.test.tsx`, `leads-panel.test.tsx` | `it.fails` × 3 + shadows pin silent success/failure | Check `res.ok` + surface errors; add `confirm()` → tombstones green → delete shadows |
-| §7.12 | dead `bg-indigo-soft` class | `page.test.tsx` | dead class pinned present | Use `bg-accent-soft` → flip assertion (inline instruction) |
-| §7.13 | PATCH overwrites id/audit/score | `leads-id.test.ts` | `it.fails` + shadows (rename works; fabricated audit stored, score stale) | Field allowlist → tombstone green → delete shadows |
-| §7.14 | won→demoted keeps deal fields; re-mint on re-lock | `pipeline-panel.test.tsx`, `deal.test.ts` | shadow pins `{ stageTo }`-only PATCH and surviving deal on the card | Emit reopen on demotion → tombstone green → delete shadows |
-| §7.16 | `limit` reaches Overpass as NaN | `hunt.test.ts` | `it.fails` + shadow pins `out center NaN;` | `Number.isFinite` guard → tombstone green → delete shadow |
-| §7.19 | inconsistent error handling | `chat.test.ts` (unhandled rejection), `hunt.test.ts` (catch-all 502) | both pinned | Add per-route try/catch → replace the rejection test with a 500-shape test |
-| §7.20 | any price accepted | `deal.test.ts` | `it.fails` + shadow pins −100 and 1e12 | Validate price → tombstone green → delete shadow |
-| §7.21 | fallback/note payload the UI never reads | `hunt.test.ts` | route-level shape pinned (producer side) | Render the note in RadarPanel → add a component assertion |
-| §7.24 | scoreReason comma round-trip | `leads-panel.test.tsx` (UI split), Part 1 `score.test.ts` (invariant) | split-on-`, ` behavior pinned | Structural `string[]` fix → update both pins together |
+| Audit ref | Bug                                                                         | Test location                                                           | Current pin                                                                                     | Post-fix action                                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §5.3      | lost append / PATCH clobber / silent corruption reset                       | `leads.test.ts`, `leads-id.test.ts`, `store.test.ts`                    | races pinned as current; corruption reset pinned as current                                     | Add a store lock/atomic rename → races become impossible: restructure to assert serialization (keep tests, they then document the fix); corruption must surface an error instead of `[]` |
+| §6.1      | no auth on any route                                                        | `hardening.test.ts`                                                     | `it.fails` (401 desired) + shadows pin 200/destroyed                                            | Token check lands → tombstones go green → delete the two shadows                                                                                                                         |
+| §6.2      | open relay via `to`                                                         | `outreach-send.test.ts`                                                 | `it.fails` + shadow pins verbatim `to`                                                          | Allowlist `to` → tombstone green → delete shadow                                                                                                                                         |
+| §6.3      | SSRF in crawl/enrich/audit                                                  | `hardening.test.ts`                                                     | `it.fails` (400/no-fetch desired) + shadows pin internal fetch + content reflection + ms oracle | Host allowlist → flip; keep the read-primitive assertions as the new negative tests                                                                                                      |
+| §6.4      | Overpass QL injection                                                       | `hardening.test.ts` (route level), Part 1 `hunt.test.ts` (engine level) | raw payload reaches the QL, pinned at both layers                                               | Reject/escape `"` → both tombstone-style assertions flip (instructions inline)                                                                                                           |
+| §7.1      | badge keyed to `NEXT_PUBLIC_GEMINI`                                         | `inbox-panel.test.tsx`                                                  | both env states pinned                                                                          | Reconcile variable names → update the stub in the hiding test                                                                                                                            |
+| §7.2      | lost → won via `indexOf("lost") === -1`                                     | `chat.test.ts`                                                          | `it.fails` + shadow pins stage/dealId/dealValue                                                 | Special-case `lost` → tombstone green → delete shadow                                                                                                                                    |
+| §7.10     | optimistic bubble, no rollback, silent erasure                              | `inbox-panel.test.tsx`                                                  | `it.fails` (error+rollback desired) + shadows pin phantom bubble + silent erasure               | Add catch + rollback → tombstone green → delete shadows                                                                                                                                  |
+| §7.11     | `res.ok` ignored on manual/bulk add, enrich, delete; no delete confirmation | `radar-panel.test.tsx`, `leads-panel.test.tsx`                          | `it.fails` × 3 + shadows pin silent success/failure                                             | Check `res.ok` + surface errors; add `confirm()` → tombstones green → delete shadows                                                                                                     |
+| §7.12     | dead `bg-indigo-soft` class                                                 | `page.test.tsx`                                                         | dead class pinned present                                                                       | Use `bg-accent-soft` → flip assertion (inline instruction)                                                                                                                               |
+| §7.13     | PATCH overwrites id/audit/score                                             | `leads-id.test.ts`                                                      | `it.fails` + shadows (rename works; fabricated audit stored, score stale)                       | Field allowlist → tombstone green → delete shadows                                                                                                                                       |
+| §7.14     | won→demoted keeps deal fields; re-mint on re-lock                           | `pipeline-panel.test.tsx`, `deal.test.ts`                               | shadow pins `{ stageTo }`-only PATCH and surviving deal on the card                             | Emit reopen on demotion → tombstone green → delete shadows                                                                                                                               |
+| §7.16     | `limit` reaches Overpass as NaN                                             | `hunt.test.ts`                                                          | `it.fails` + shadow pins `out center NaN;`                                                      | `Number.isFinite` guard → tombstone green → delete shadow                                                                                                                                |
+| §7.19     | inconsistent error handling                                                 | `chat.test.ts` (unhandled rejection), `hunt.test.ts` (catch-all 502)    | both pinned                                                                                     | Add per-route try/catch → replace the rejection test with a 500-shape test                                                                                                               |
+| §7.20     | any price accepted                                                          | `deal.test.ts`                                                          | `it.fails` + shadow pins −100 and 1e12                                                          | Validate price → tombstone green → delete shadow                                                                                                                                         |
+| §7.21     | fallback/note payload the UI never reads                                    | `hunt.test.ts`                                                          | route-level shape pinned (producer side)                                                        | Render the note in RadarPanel → add a component assertion                                                                                                                                |
+| §7.24     | scoreReason comma round-trip                                                | `leads-panel.test.tsx` (UI split), Part 1 `score.test.ts` (invariant)   | split-on-`, ` behavior pinned                                                                   | Structural `string[]` fix → update both pins together                                                                                                                                    |
 
 ### 5.3 CI addition (extends the Part-1 workflow)
 
@@ -3044,17 +3395,17 @@ Part 1 created `.github/workflows/tests.yml` with an `engines` job. Part 2 adds 
 
 ```yaml
 # .github/workflows/tests.yml  (second job — appended alongside `engines`)
-  routes-and-components:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx vitest run tests/routes tests/security
-      - run: npx vitest run tests/components
+routes-and-components:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+    - run: npx vitest run tests/routes tests/security
+    - run: npx vitest run tests/components
 ```
 
 Windows/local developer notes: the route/security suites create their temp DBs under `os.tmpdir()` and always `chdir` back before deletion (§2.2), so parallel vitest workers never collide; the component suites are stateless beyond the MSW graph. Full run:

@@ -19,9 +19,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   let recalc = false;
   for (const [k, v] of Object.entries(patch)) {
     if (k === "stageTo") continue;
-    if (v !== undefined && k in lead && (lead as Record<string, unknown>)[k] !== v) {
+    if (v !== undefined && k in lead && (lead as unknown as Record<string, unknown>)[k] !== v) {
       (lead as unknown as Record<string, unknown>)[k] = v;
-      if (["email", "phone", "whatsapp", "website", "instagram", "facebook"].includes(k)) recalc = true;
+      if (["email", "phone", "whatsapp", "website", "instagram", "facebook"].includes(k))
+        recalc = true;
     }
   }
   if (patch.stageTo) lead.stage = patch.stageTo;

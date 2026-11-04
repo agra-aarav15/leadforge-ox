@@ -60,16 +60,23 @@ export default function PipelinePanel({
           const items = leads.filter((l) => l.stage === stage);
           return (
             <div key={stage} className={`card min-w-[210px] border-t-2 ${COL[stage].ring}`}>
-              <header className={`flex items-center justify-between rounded-b-none px-3 py-2 text-xs font-semibold uppercase tracking-wide first:rounded-t-xl ${COL[stage].head}`}>
+              <header
+                className={`flex items-center justify-between rounded-b-none px-3 py-2 text-xs font-semibold uppercase tracking-wide first:rounded-t-xl ${COL[stage].head}`}
+              >
                 <span>{STAGE_META[stage].label}</span>
                 <span>{items.length}</span>
               </header>
               <div className="space-y-2 p-2.5">
-                {items.length === 0 && <p className="px-1 py-3 text-center text-xs text-slate-300">empty</p>}
+                {items.length === 0 && (
+                  <p className="px-1 py-3 text-center text-xs text-slate-300">empty</p>
+                )}
                 {[...items]
                   .sort((a, b) => b.score - a.score)
                   .map((l) => (
-                    <article key={l.id} className="rise rounded-lg border border-slate-100 bg-white p-2.5 shadow-sm hover:border-indigo-200">
+                    <article
+                      key={l.id}
+                      className="rise rounded-lg border border-slate-100 bg-white p-2.5 shadow-sm hover:border-indigo-200"
+                    >
                       <p className="truncate text-sm font-medium">{l.name}</p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
                         <SourceChip source={l.source} />
@@ -82,10 +89,18 @@ export default function PipelinePanel({
                         </p>
                       )}
                       <div className="mt-1.5 flex gap-1">
-                        <button className="btn-xs !px-1.5" onClick={() => move(l, -1)} title="Move back">
+                        <button
+                          className="btn-xs !px-1.5"
+                          onClick={() => move(l, -1)}
+                          title="Move back"
+                        >
                           <ChevronLeft className="h-3 w-3" />
                         </button>
-                        <button className="btn-xs !px-1.5" onClick={() => move(l, 1)} title="Advance">
+                        <button
+                          className="btn-xs !px-1.5"
+                          onClick={() => move(l, 1)}
+                          title="Advance"
+                        >
                           <ChevronRight className="h-3 w-3" />
                         </button>
                       </div>

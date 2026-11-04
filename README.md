@@ -8,13 +8,13 @@ Co-built by **Aarav (@agra-aarav15)** × **ox-alpha**.
 
 ## What it does
 
-| Tab | Power |
-|-----|-------|
-| **Radar** | Hunt real leads from 4 sources: Google-Maps-style business directory (OpenStreetMap Overpass — free, no API key), Web search (DuckDuckGo — no key), deep-crawl any website for emails/phones/socials, or manual entry |
-| **Leads** | Every lead auto-scored 0–99 for conversion potential, one-click **Enrich** (finds email/phone/Instagram/Facebook from their website) and **Audit** (speed + HTTPS + mobile + CTA checks with ₹/month revenue-leak estimate) |
-| **Outreach** | Personalised Day 1 / 3 / 7 drip sequences in English or Hinglish for Email / WhatsApp / Instagram DM — copy buttons plus deep links (`wa.me`, `ig.me/m`, `m.me`, `mailto:`). Optional real SMTP sending |
-| **Inbox** | **DealLock™ closer copilot** — paste what the prospect says; it reads objections (price, trust, time, competitors) and writes your next winning message. When they say yes → digital contract generated with confetti 🎉. Upgrade to LLM replies by adding a free `GEMINI_API_KEY` |
-| **Pipeline** | Kanban board: New → Contacted → Negotiating → Won/Lost, with closed-value totals |
+| Tab          | Power                                                                                                                                                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Radar**    | Hunt real leads from 4 sources: Google-Maps-style business directory (OpenStreetMap Overpass — free, no API key), Web search (DuckDuckGo — no key), deep-crawl any website for emails/phones/socials, or manual entry                                                              |
+| **Leads**    | Every lead auto-scored 0–99 for conversion potential, one-click **Enrich** (finds email/phone/Instagram/Facebook from their website) and **Audit** (speed + HTTPS + mobile + CTA checks with ₹/month revenue-leak estimate)                                                        |
+| **Outreach** | Personalised Day 1 / 3 / 7 drip sequences in English or Hinglish for Email / WhatsApp / Instagram DM — copy buttons plus deep links (`wa.me`, `ig.me/m`, `m.me`, `mailto:`). Optional real SMTP sending                                                                            |
+| **Inbox**    | **DealLock™ closer copilot** — paste what the prospect says; it reads objections (price, trust, time, competitors) and writes your next winning message. When they say yes → digital contract generated with confetti 🎉. Upgrade to LLM replies by adding a free `GEMINI_API_KEY` |
+| **Pipeline** | Kanban board: New → Contacted → Negotiating → Won/Lost, with closed-value totals                                                                                                                                                                                                   |
 
 ## Quick start
 

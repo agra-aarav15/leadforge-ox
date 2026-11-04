@@ -13,7 +13,10 @@ export async function POST(req: Request) {
   if (action === "lock") {
     lead.stage = "won";
     lead.dealId = lead.dealId ?? `LF-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-    lead.dealValue = price ?? lead.dealValue ?? Number(process.env.LEADFORGE_PRICE_STARTER?.replace(/,/g, "") ?? 14999);
+    lead.dealValue =
+      price ??
+      lead.dealValue ??
+      Number(process.env.LEADFORGE_PRICE_STARTER?.replace(/,/g, "") ?? 14999);
   } else if (action === "lose") {
     lead.stage = "lost";
   } else {

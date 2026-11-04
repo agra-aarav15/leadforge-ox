@@ -19,7 +19,13 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
   const [niche, setNiche] = useState("");
   const [city, setCity] = useState("");
   const [url, setUrl] = useState("");
-  const [manual, setManual] = useState({ name: "", phone: "", email: "", website: "", instagram: "" });
+  const [manual, setManual] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    website: "",
+    instagram: "",
+  });
   const [limit, setLimit] = useState(15);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -93,7 +99,9 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
               key={m.id}
               onClick={() => setMode(m.id)}
               className={`btn px-3 py-1.5 text-xs ${
-                mode === m.id ? "bg-indigo-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                mode === m.id
+                  ? "bg-indigo-600 text-white"
+                  : "border border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
               {m.id === "maps" && <Crosshair className="h-3.5 w-3.5" />}
@@ -109,10 +117,16 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
         {(mode === "maps" || mode === "search") && (
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_90px_auto] sm:items-end">
             <div>
-              <label className="label">{mode === "maps" ? "Niche / business type" : "Search query"}</label>
+              <label className="label">
+                {mode === "maps" ? "Niche / business type" : "Search query"}
+              </label>
               <input
                 className="input"
-                placeholder={mode === "maps" ? "e.g. dentist, salon, cafe" : "e.g. \"dentist\" site:instagram.com"}
+                placeholder={
+                  mode === "maps"
+                    ? "e.g. dentist, salon, cafe"
+                    : 'e.g. "dentist" site:instagram.com'
+                }
                 value={niche}
                 onChange={(e) => setNiche(e.target.value)}
               />
@@ -221,7 +235,9 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
       </section>
 
       {err && (
-        <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-600">{err}</div>
+        <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+          {err}
+        </div>
       )}
 
       {busy && (
@@ -237,7 +253,11 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
               Found <span className="text-indigo-600">{results.length}</span> prospects ·{" "}
               <span className="text-slate-400">{picked.size} selected</span>
             </p>
-            <button className="btn-primary !py-1.5" onClick={addPicked} disabled={adding || !picked.size}>
+            <button
+              className="btn-primary !py-1.5"
+              onClick={addPicked}
+              disabled={adding || !picked.size}
+            >
               <Plus className="h-4 w-4" /> Add selected to pipeline
             </button>
           </header>
@@ -256,7 +276,8 @@ export default function RadarPanel({ onAdded }: { onAdded: () => void }) {
                     {[c.category, c.city, c.meta].filter(Boolean).join(" · ")}
                   </p>
                   <p className="mt-0.5 truncate text-xs text-slate-500">
-                    {[c.phone, c.email, c.website].filter(Boolean).join("  ·  ") || "no contact info yet — enrich after adding"}
+                    {[c.phone, c.email, c.website].filter(Boolean).join("  ·  ") ||
+                      "no contact info yet — enrich after adding"}
                   </p>
                 </div>
               </li>

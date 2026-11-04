@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, CheckCheck, FileSignature, MessagesSquare, SendHorizonal, Trophy, X } from "lucide-react";
+import {
+  Bot,
+  CheckCheck,
+  FileSignature,
+  MessagesSquare,
+  SendHorizonal,
+  Trophy,
+  X,
+} from "lucide-react";
 import type { Lead } from "@/lib/types";
 import { Empty, Spinner, fireConfetti } from "./ui";
 
@@ -101,7 +109,9 @@ export default function InboxPanel({
               }`}
             >
               <p className="truncate text-sm font-medium">{l.name}</p>
-              <p className="text-xs capitalize text-slate-400">{l.stage} · score {l.score}</p>
+              <p className="text-xs capitalize text-slate-400">
+                {l.stage} · score {l.score}
+              </p>
             </button>
           ))}
       </aside>
@@ -109,7 +119,9 @@ export default function InboxPanel({
       {/* chat */}
       <section className="card flex h-[70vh] flex-col overflow-hidden">
         {!lead ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-slate-400">Select a conversation</div>
+          <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
+            Select a conversation
+          </div>
         ) : (
           <>
             <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
@@ -117,16 +129,26 @@ export default function InboxPanel({
                 <p className="truncate font-medium">{lead.name}</p>
                 <p className="text-xs capitalize text-slate-400">
                   {lead.category ?? "prospect"} · DealLock™ copilot{" "}
-                  {process.env.NEXT_PUBLIC_GEMINI ? "" : "(rule-based · add GEMINI_API_KEY for LLM replies)"}
+                  {process.env.NEXT_PUBLIC_GEMINI
+                    ? ""
+                    : "(rule-based · add GEMINI_API_KEY for LLM replies)"}
                 </p>
               </div>
               <div className="flex shrink-0 gap-1.5">
                 {lead.stage !== "won" && (
                   <>
-                    <button className="btn-xs !text-emerald-600" onClick={() => decide("lock")} disabled={busy}>
+                    <button
+                      className="btn-xs !text-emerald-600"
+                      onClick={() => decide("lock")}
+                      disabled={busy}
+                    >
                       <Trophy className="h-3 w-3" /> Won
                     </button>
-                    <button className="btn-xs !text-rose-500" onClick={() => decide("lose")} disabled={busy}>
+                    <button
+                      className="btn-xs !text-rose-500"
+                      onClick={() => decide("lose")}
+                      disabled={busy}
+                    >
                       <X className="h-3 w-3" /> Lost
                     </button>
                   </>
@@ -142,12 +164,15 @@ export default function InboxPanel({
             <div className="flex-1 space-y-3 overflow-y-auto bg-[#fafafa] p-5">
               {lead.chat.length === 0 && (
                 <p className="mx-auto max-w-sm rounded-lg border border-dashed border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
-                  Paste your prospect&apos;s reply here (WhatsApp/IG/email). DealLock reads their objection and writes
-                  your next winning message.
+                  Paste your prospect&apos;s reply here (WhatsApp/IG/email). DealLock reads their
+                  objection and writes your next winning message.
                 </p>
               )}
               {lead.chat.map((m, i) => (
-                <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  key={i}
+                  className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+                >
                   <div
                     className={`pop max-w-[78%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                       m.role === "user"
@@ -189,7 +214,11 @@ export default function InboxPanel({
                     }
                   }}
                 />
-                <button className="btn-primary !px-3.5" onClick={send} disabled={busy || !draft.trim()}>
+                <button
+                  className="btn-primary !px-3.5"
+                  onClick={send}
+                  disabled={busy || !draft.trim()}
+                >
                   <SendHorizonal className="h-4 w-4" />
                 </button>
               </div>

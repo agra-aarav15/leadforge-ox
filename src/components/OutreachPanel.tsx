@@ -3,8 +3,14 @@
 import { useMemo, useState } from "react";
 import { Copy, Instagram, Mail, MessageCircle, Send, Facebook, Users } from "lucide-react";
 import type { Lead } from "@/lib/types";
-import { outreachLinks, type Channel, type SequenceMsg, buildSequence, type Tone } from "@/lib/engines/outreach";
-import { Empty, Spinner, copy as copyText } from "./ui";
+import {
+  outreachLinks,
+  type Channel,
+  type SequenceMsg,
+  buildSequence,
+  type Tone,
+} from "@/lib/engines/outreach";
+import { Empty, copy as copyText } from "./ui";
 
 const CHANNELS: { id: Channel; label: string; icon: React.ReactNode }[] = [
   { id: "email", label: "Email", icon: <Mail className="h-3.5 w-3.5" /> },
@@ -48,7 +54,7 @@ export default function OutreachPanel({ leads }: { leads: Lead[] }) {
         body: JSON.stringify({ id: lead.id, to: lead.email, subject: m.subject, body: m.body }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; to?: string };
-      setSendNote(data.ok ? `Sent ✓ to ${data.to}` : data.error ?? "Send failed");
+      setSendNote(data.ok ? `Sent ✓ to ${data.to}` : (data.error ?? "Send failed"));
     } finally {
       setSending(false);
     }
@@ -79,7 +85,11 @@ export default function OutreachPanel({ leads }: { leads: Lead[] }) {
         </div>
         <div>
           <label className="label">Channel</label>
-          <select className="input" value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
+          <select
+            className="input"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as Channel)}
+          >
             {CHANNELS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -101,7 +111,9 @@ export default function OutreachPanel({ leads }: { leads: Lead[] }) {
 
       {lead && links && (
         <section className="card flex flex-wrap items-center gap-2 p-4 text-sm">
-          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-slate-400">Open channel:</span>
+          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-slate-400">
+            Open channel:
+          </span>
           <a
             className={`btn-xs ${links.whatsapp ? "" : "pointer-events-none opacity-40"}`}
             href={links.whatsapp ?? "#"}
@@ -145,31 +157,43 @@ export default function OutreachPanel({ leads }: { leads: Lead[] }) {
           {msgs.map((m, i) => (
             <article key={i} className="card rise p-5">
               <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">{m.label}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+                  {m.label}
+                </p>
                 <div className="flex gap-1.5">
                   {channel === "email" && lead?.email && m.subject && (
                     <>
                       <button className="btn-xs" onClick={() => sendEmail(m)} disabled={sending}>
                         <Mail className="h-3 w-3" /> Send via SMTP
                       </button>
-                      <a className="btn-xs" href={`mailto:${lead.email}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`}>
+                      <a
+                        className="btn-xs"
+                        href={`mailto:${lead.email}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`}
+                      >
                         Open in mail app
                       </a>
                     </>
                   )}
-                  <button className="btn-xs" onClick={() => doCopy(i, `${m.subject ? `${m.subject}\n\n` : ""}${m.body}`)}>
+                  <button
+                    className="btn-xs"
+                    onClick={() => doCopy(i, `${m.subject ? `${m.subject}\n\n` : ""}${m.body}`)}
+                  >
                     <Copy className="h-3 w-3" /> {copied === i ? "Copied ✓" : "Copy"}
                   </button>
                 </div>
               </header>
               {m.subject && <p className="mb-1 text-sm font-medium">{m.subject}</p>}
-              <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700">{m.body}</pre>
+              <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700">
+                {m.body}
+              </pre>
             </article>
           ))}
           {sendNote && (
             <p
               className={`rounded-lg px-4 py-2.5 text-sm ${
-                sendNote.startsWith("Sent") ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600"
+                sendNote.startsWith("Sent")
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-600"
               }`}
             >
               {sendNote}
@@ -178,7 +202,12 @@ export default function OutreachPanel({ leads }: { leads: Lead[] }) {
         </section>
       )}
 
-      {!msgs && !lead && <Empty title="Pick a lead & channel" sub="LeadForge writes personalised drips using each lead's real audit data." />}
+      {!msgs && !lead && (
+        <Empty
+          title="Pick a lead & channel"
+          sub="LeadForge writes personalised drips using each lead's real audit data."
+        />
+      )}
     </div>
   );
 }

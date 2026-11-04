@@ -95,11 +95,16 @@ export default function LeadsPanel({
           {leads.map((l) => (
             <Fragment key={l.id}>
               <tr className={`hover:bg-slate-50/60 ${open === l.id ? "bg-slate-50/70" : ""}`}>
-                <td className="max-w-[260px] cursor-pointer px-5 py-3" onClick={() => setOpen(open === l.id ? null : l.id)}>
+                <td
+                  className="max-w-[260px] cursor-pointer px-5 py-3"
+                  onClick={() => setOpen(open === l.id ? null : l.id)}
+                >
                   <p className="truncate font-medium">{l.name}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
                     <SourceChip source={l.source} />
-                    <span className="truncate">{[l.category, l.city].filter(Boolean).join(" · ")}</span>
+                    <span className="truncate">
+                      {[l.category, l.city].filter(Boolean).join(" · ")}
+                    </span>
                   </p>
                 </td>
                 <td className="px-3 py-3">
@@ -111,7 +116,11 @@ export default function LeadsPanel({
                 <td className="px-3 py-3">
                   <div className="flex gap-1.5 text-slate-400">
                     {l.email && (
-                      <a href={`mailto:${l.email}`} title={l.email} className="hover:text-indigo-600">
+                      <a
+                        href={`mailto:${l.email}`}
+                        title={l.email}
+                        className="hover:text-indigo-600"
+                      >
                         <Mail className="h-4 w-4" />
                       </a>
                     )}
@@ -142,17 +151,27 @@ export default function LeadsPanel({
                         <Instagram className="h-4 w-4" />
                       </a>
                     )}
-                    {!l.email && !l.phone && !l.instagram && <span className="text-xs text-slate-300">—</span>}
+                    {!l.email && !l.phone && !l.instagram && (
+                      <span className="text-xs text-slate-300">—</span>
+                    )}
                   </div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right">
-                  <button className="btn-xs" onClick={() => enrich(l)} disabled={busyId === l.id || !l.website}>
+                  <button
+                    className="btn-xs"
+                    onClick={() => enrich(l)}
+                    disabled={busyId === l.id || !l.website}
+                  >
                     {busyId === l.id ? <Spinner /> : <Sparkles className="h-3 w-3" />} Enrich
                   </button>{" "}
                   <button className="btn-xs" onClick={() => gotoInbox(l.id)}>
                     Chat
                   </button>{" "}
-                  <button className="btn-xs hover:!text-rose-600" onClick={() => remove(l.id)} disabled={busyId === l.id}>
+                  <button
+                    className="btn-xs hover:!text-rose-600"
+                    onClick={() => remove(l.id)}
+                    disabled={busyId === l.id}
+                  >
                     <Trash2 className="h-3 w-3" />
                   </button>
                 </td>
@@ -167,7 +186,12 @@ export default function LeadsPanel({
                         <p>{l.phone ?? "no phone"}</p>
                         <p>{l.email ?? "no email — hit Enrich"}</p>
                         {l.website && (
-                          <a className="text-indigo-600 hover:underline" href={l.website} target="_blank" rel="noreferrer">
+                          <a
+                            className="text-indigo-600 hover:underline"
+                            href={l.website}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             {l.website}
                           </a>
                         )}
@@ -186,8 +210,10 @@ export default function LeadsPanel({
                           <ul className="space-y-0.5 text-xs text-slate-500">
                             <li>
                               Quality <b className="text-slate-700">{l.audit.score}/100</b> ·{" "}
-                              {l.audit.ok ? `${(l.audit.ms / 1000).toFixed(1)}s load` : "unreachable"} ·{" "}
-                              {l.audit.https ? "HTTPS ✓" : "HTTPS ✗"}
+                              {l.audit.ok
+                                ? `${(l.audit.ms / 1000).toFixed(1)}s load`
+                                : "unreachable"}{" "}
+                              · {l.audit.https ? "HTTPS ✓" : "HTTPS ✗"}
                             </li>
                             <li>
                               Est. leak{" "}

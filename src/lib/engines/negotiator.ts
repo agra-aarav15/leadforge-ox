@@ -37,7 +37,10 @@ function detect(msg: string, re: RegExp): boolean {
 export function ruleReply(lead: Lead, msg: string, history: ChatMessage[]): NegotiatorResult {
   const m = msg.toLowerCase();
   const turns = history.length;
-  const agreed = detect(m, /\b(yes|haan|ha|ok(?:ay)?|done|deal|final|finalised|finalize|let'?s do|go ahead|send (?:the )?(?:contract|agreement|invoice)|karn[a|i] hai|karwana|book it|accept)\b/);
+  const agreed = detect(
+    m,
+    /\b(yes|haan|ha|ok(?:ay)?|done|deal|final|finalised|finalize|let'?s do|go ahead|send (?:the )?(?:contract|agreement|invoice)|karn[a|i] hai|karwana|book it|accept)\b/,
+  );
 
   // ── close the deal
   if (agreed && (lead.stage === "negotiating" || turns >= 4)) {
@@ -49,7 +52,9 @@ export function ruleReply(lead: Lead, msg: string, history: ChatMessage[]): Nego
     };
   }
 
-  if (detect(m, /(too )?(expensive|price|costly|budget|paisa|rate|mehnga|mahnga|discount|kam kar)/)) {
+  if (
+    detect(m, /(too )?(expensive|price|costly|budget|paisa|rate|mehnga|mahnga|discount|kam kar)/)
+  ) {
     return {
       reply: `Totally fair question. Two ways to look at it:\n\n1. You're currently losing ~${cur()}${(lead.audit?.estLeakPerMonth ?? 20000).toLocaleString("en-IN")}/month from this gap — the fix pays for itself in weeks.\n2. Starter package is a one-time ${cur()}${pStarter()}, no monthly lock-in. Or Pro at ${cur()}${pPro()} adds booking automation + 3 months of SEO.\n\nPrefer milestone payments? 50/50 split works. Shall I reserve this week's slot for you?`,
       stage: "negotiating",
@@ -103,7 +108,11 @@ export function ruleReply(lead: Lead, msg: string, history: ChatMessage[]): Nego
 
 /* ── optional Gemini upgrade ─────────────────────────────────── */
 
-async function geminiReply(lead: Lead, msg: string, history: ChatMessage[]): Promise<NegotiatorResult | null> {
+async function geminiReply(
+  lead: Lead,
+  msg: string,
+  history: ChatMessage[],
+): Promise<NegotiatorResult | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   const sys = `You are DealLock, an elite B2B closer for "${process.env.LEADFORGE_OFFER || "conversion-ready websites + local SEO"}". Prospect: ${ctx(lead)}. Price floor ${cur()}${pStarter()}, pro tier ${cur()}${pPro()}. Rules: be concise (<120 words), handle objections (price/trust/time/competitors) with proof and risk-reversal, always end with ONE clear question advancing to the close. When prospect clearly agrees, output EXACTLY "DEAL_LOCKED" as the whole message.`;
@@ -140,12 +149,20 @@ async function geminiReply(lead: Lead, msg: string, history: ChatMessage[]): Pro
         locked: true,
         dealValue: Number(String(pStarter()).replace(/,/g, "")),
       };
-    return { reply: text, stage: lead.stage === "new" ? "contacted" : "negotiating", locked: false };
+    return {
+      reply: text,
+      stage: lead.stage === "new" ? "contacted" : "negotiating",
+      locked: false,
+    };
   } catch {
     return null;
   }
 }
 
-export async function negotiate(lead: Lead, msg: string, history: ChatMessage[]): Promise<NegotiatorResult> {
+export async function negotiate(
+  lead: Lead,
+  msg: string,
+  history: ChatMessage[],
+): Promise<NegotiatorResult> {
   return (await geminiReply(lead, msg, history)) ?? ruleReply(lead, msg, history);
 }

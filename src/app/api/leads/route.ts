@@ -9,11 +9,15 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as Partial<Lead> & { candidates?: Array<Record<string, unknown>> };
+  const body = (await req.json()) as Partial<Lead> & {
+    candidates?: Array<Record<string, unknown>>;
+  };
 
   // bulk add from Radar candidates
   if (Array.isArray(body.candidates)) {
-    const existing = new Set((await listLeads()).map((l) => `${l.name}|${l.phone ?? l.website ?? ""}`));
+    const existing = new Set(
+      (await listLeads()).map((l) => `${l.name}|${l.phone ?? l.website ?? ""}`),
+    );
     const added: Lead[] = [];
     for (const c of body.candidates) {
       const name = String(c.name ?? "Untitled").trim();

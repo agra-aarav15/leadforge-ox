@@ -15,24 +15,24 @@
 
 ### 1.1 Goals
 
-| # | Goal | Evidence it is needed | Phase |
-|---|------|----------------------|-------|
-| G1 | **A real security boundary**: token auth on every route, loopback-only dev bind, SMTP relay closed, SSRF-safe outbound fetches, Overpass QL injection fixed, security headers | All 9 routes are anonymous (audit §6.1); relay accepts any `to` (§6.2); crawl/enrich/audit fetch any URL (§6.3); `escapeRe` does not escape `"` (§6.4); Gemini key in URL (§6.5) | 2 |
-| G2 | **Data integrity**: atomic writes, single-writer serialization, corruption quarantine, validated writes, transactional bulk add | `writeDb` is a bare `writeFile` (audit §5.3); corrupted DB silently resets to `{leads: []}`; 40 full-file rewrites per bulk add (§9.1); PATCH can overwrite `id`/`audit`/`score` (§7.13); `price` unvalidated (§7.20) | 1, 2 |
-| G3 | **Correctness bug list closed**: chat lost→won resurrection (§7.2), one-word deal lock (§7.3), DEAL_LOCKED injection (§7.4), IG/FB handle regexes (§7.5), OSM id-space dedupe (§7.6), `t.contact` dead phone branch (§7.7), whitespace website tag (§7.8), optimistic-bubble state mutation (§7.10), silent failures in Radar/Leads (§7.11), `bg-indigo-soft` (§7.12), deal-field hygiene on demotion (§7.14), NaN limit (§7.16), Gemini badge lie (§7.1) | audit §7 | 2, 3, 4 |
-| G4 | **Engine consolidation**: one pricing/env module, one UA, one id generator, one lock outcome builder, WhatsApp-promotion in the engine, dead code removed | Two env-fallback ladders, three UA strings, two id schemes, two lock-construction paths, `void platform`, `void lead`, dead ternary (audit §7.22, §8) | 3 |
-| G5 | **Frontend state correctness**: typed `useLeads` hook with optimistic-update + rollback, `res.ok` checks everywhere, confirm-before-delete, re-audit, URL-persisted tabs, error/loading/not-found boundaries | `lead.chat.push(...)` + no-op `setSelId` (InboxPanel.tsx:40-41); four fire-and-forget fetch paths; one-shot audit; tab lost on reload | 4 |
-| G6 | **Product honesty + compliance floor**: honest deal record, OpenStreetMap labeling, "opportunity estimate" framing, opt-out tracking, unsubscribe footer, durable send log | "Google Maps" label for OSM data (§7.15/T9); "Signed by DealLock AI™" modal; fabricated ₹ leak figures presented as estimates; no suppression or records (§9 of the hardening doc) | 5 |
-| G7 | **Quality gates**: typecheck, ESLint, Prettier, vitest suites from the two test documents, CI | Zero tests, zero lint, zero CI (audit §10) | 0–3 |
+| #   | Goal                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Evidence it is needed                                                                                                                                                                                                 | Phase   |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| G1  | **A real security boundary**: token auth on every route, loopback-only dev bind, SMTP relay closed, SSRF-safe outbound fetches, Overpass QL injection fixed, security headers                                                                                                                                                                                                                                                                             | All 9 routes are anonymous (audit §6.1); relay accepts any `to` (§6.2); crawl/enrich/audit fetch any URL (§6.3); `escapeRe` does not escape `"` (§6.4); Gemini key in URL (§6.5)                                      | 2       |
+| G2  | **Data integrity**: atomic writes, single-writer serialization, corruption quarantine, validated writes, transactional bulk add                                                                                                                                                                                                                                                                                                                           | `writeDb` is a bare `writeFile` (audit §5.3); corrupted DB silently resets to `{leads: []}`; 40 full-file rewrites per bulk add (§9.1); PATCH can overwrite `id`/`audit`/`score` (§7.13); `price` unvalidated (§7.20) | 1, 2    |
+| G3  | **Correctness bug list closed**: chat lost→won resurrection (§7.2), one-word deal lock (§7.3), DEAL_LOCKED injection (§7.4), IG/FB handle regexes (§7.5), OSM id-space dedupe (§7.6), `t.contact` dead phone branch (§7.7), whitespace website tag (§7.8), optimistic-bubble state mutation (§7.10), silent failures in Radar/Leads (§7.11), `bg-indigo-soft` (§7.12), deal-field hygiene on demotion (§7.14), NaN limit (§7.16), Gemini badge lie (§7.1) | audit §7                                                                                                                                                                                                              | 2, 3, 4 |
+| G4  | **Engine consolidation**: one pricing/env module, one UA, one id generator, one lock outcome builder, WhatsApp-promotion in the engine, dead code removed                                                                                                                                                                                                                                                                                                 | Two env-fallback ladders, three UA strings, two id schemes, two lock-construction paths, `void platform`, `void lead`, dead ternary (audit §7.22, §8)                                                                 | 3       |
+| G5  | **Frontend state correctness**: typed `useLeads` hook with optimistic-update + rollback, `res.ok` checks everywhere, confirm-before-delete, re-audit, URL-persisted tabs, error/loading/not-found boundaries                                                                                                                                                                                                                                              | `lead.chat.push(...)` + no-op `setSelId` (InboxPanel.tsx:40-41); four fire-and-forget fetch paths; one-shot audit; tab lost on reload                                                                                 | 4       |
+| G6  | **Product honesty + compliance floor**: honest deal record, OpenStreetMap labeling, "opportunity estimate" framing, opt-out tracking, unsubscribe footer, durable send log                                                                                                                                                                                                                                                                                | "Google Maps" label for OSM data (§7.15/T9); "Signed by DealLock AI™" modal; fabricated ₹ leak figures presented as estimates; no suppression or records (§9 of the hardening doc)                                    | 5       |
+| G7  | **Quality gates**: typecheck, ESLint, Prettier, vitest suites from the two test documents, CI                                                                                                                                                                                                                                                                                                                                                             | Zero tests, zero lint, zero CI (audit §10)                                                                                                                                                                            | 0–3     |
 
 ### 1.2 Non-goals (explicitly out of scope)
 
 1. **Multi-user authN/Z.** One operator, one token (hardening §3.1). No users table, no password reset, no OAuth.
 2. **Serverless deployment.** The file store and `maxDuration = 90` keep this a local/VM product; documented, not papered over (audit T14).
-3. **A real contract artifact.** The modal becomes an honest *deal record*; PDF generation is a P2 backlog item, not here.
+3. **A real contract artifact.** The modal becomes an honest _deal record_; PDF generation is a P2 backlog item, not here.
 4. **Pagination / virtualization / delta-fetch** for leads (audit §9.2) — fine at current scale; listed in the P2 backlog.
 5. **robots.txt compliance for the crawler** — specified as a P2 follow-up in the hardening doc (§9.2 item 4); the fetch-transport refactor in Phase 2 deliberately makes it easy (all arbitrary-site fetches funnel through `safeFetchText`) but it is not implemented here.
-6. **i18n extraction of the English/Hinglish template bodies** into config files (audit P2.4) — the templates stay in `outreach.ts`; only the pricing/offer *config* is extracted (Phase 3).
+6. **i18n extraction of the English/Hinglish template bodies** into config files (audit P2.4) — the templates stay in `outreach.ts`; only the pricing/offer _config_ is extracted (Phase 3).
 7. **Compiler-flag tightening** (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) — would break many call sites; a dedicated later PR.
 8. **No dependency swaps**: Next 15, React 19, Tailwind 3, nodemailer stay. Additions only: `zod`, `vitest`, `@vitest/coverage-v8`, `eslint`, `eslint-config-next`, `@eslint/eslintrc`, `eslint-config-prettier`, `prettier` (+ optional `better-sqlite3` per the Appendix A trigger).
 
@@ -87,14 +87,14 @@ page.tsx ── useLeads() hook ── fetch()
 
 ### 1.4 Layer contract (dependency rules)
 
-| Layer | May import | Must never import |
-|---|---|---|
-| `middleware.ts` | `@/lib/auth` (Web Crypto only) | anything Node-native (`fs`, `dns`, `http`), zod, store, engines |
-| route handlers | `@/lib/validation`, `@/lib/ratelimit`, `@/lib/services/*`, `@/lib/store` (only `listLeads`/`getLead` for GET-shaped reads), `@/lib/net/guard` (only `GuardError`), `nodemailer` (send route only) | engines directly for mutations, `node:fs` |
-| services | engines, store, `@/lib/pricing`, `@/lib/ids`, types | `next/server` (services are HTTP-free and unit-testable), components |
-| engines | types, `@/lib/http`, `@/lib/net/guard`, `@/lib/pricing` (negotiator/outreach) | store, `next/*`, route code |
-| store | types, `node:fs`, `node:crypto`, (Appendix A: `better-sqlite3`) | engines, next, zod |
-| validation | zod, `normalizeUrl` from `./engines/hunt`, guard syntax helpers | store, `next/*` |
+| Layer           | May import                                                                                                                                                                                        | Must never import                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `middleware.ts` | `@/lib/auth` (Web Crypto only)                                                                                                                                                                    | anything Node-native (`fs`, `dns`, `http`), zod, store, engines      |
+| route handlers  | `@/lib/validation`, `@/lib/ratelimit`, `@/lib/services/*`, `@/lib/store` (only `listLeads`/`getLead` for GET-shaped reads), `@/lib/net/guard` (only `GuardError`), `nodemailer` (send route only) | engines directly for mutations, `node:fs`                            |
+| services        | engines, store, `@/lib/pricing`, `@/lib/ids`, types                                                                                                                                               | `next/server` (services are HTTP-free and unit-testable), components |
+| engines         | types, `@/lib/http`, `@/lib/net/guard`, `@/lib/pricing` (negotiator/outreach)                                                                                                                     | store, `next/*`, route code                                          |
+| store           | types, `node:fs`, `node:crypto`, (Appendix A: `better-sqlite3`)                                                                                                                                   | engines, next, zod                                                   |
+| validation      | zod, `normalizeUrl` from `./engines/hunt`, guard syntax helpers                                                                                                                                   | store, `next/*`                                                      |
 
 **"Zod at the boundary" means:** a route handler's first act after rate limiting is `schema.safeParse(await req.json().catch(() => null))`; all schemas are `.strict()` so unknown keys are structural 400s; dynamic path params get a length cap; the response side never echoes raw `Error.message` — fixed strings for the client, full detail to `console.error`. Outbound URLs get a second, deeper boundary (`assertPublicHttpUrl`) because write-time validation cannot do DNS.
 
@@ -207,14 +207,7 @@ const compat = new FlatCompat({ baseDirectory: __dirname });
 
 export default [
   {
-    ignores: [
-      "node_modules/**",
-      ".next/**",
-      "out/**",
-      "next-env.d.ts",
-      "*.config.mjs",
-      "data/**",
-    ],
+    ignores: ["node_modules/**", ".next/**", "out/**", "next-env.d.ts", "*.config.mjs", "data/**"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
@@ -222,7 +215,12 @@ export default [
       // The refactor removes every `void x;` silencer; this rule keeps them out.
       "@typescript-eslint/no-unused-vars": [
         "error",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "all", caughtErrorsIgnorePattern: "^_" },
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrors: "all",
+          caughtErrorsIgnorePattern: "^_",
+        },
       ],
       // Route handlers log failures with console.error deliberately; allow warn/error/info.
       "no-console": ["warn", { allow: ["warn", "error", "info"] }],
@@ -491,7 +489,7 @@ export function uid(prefix = "lf"): string {
 
 ### 3.3 `scripts/migrate-db.mjs` (new — validation/backup/normalization tool)
 
-`data/` is empty on this checkout, so there is nothing to migrate *today* — but `db.json` regenerates the moment the app runs, and this script is the operator's tool for (a) backing up, (b) validating, (c) normalizing legacy shapes, and (d) preparing for the Phase-3 `scoreReason` switch and the Appendix-A SQLite import. Dependency-free Node ESM. Idempotent: safe to run any number of times.
+`data/` is empty on this checkout, so there is nothing to migrate _today_ — but `db.json` regenerates the moment the app runs, and this script is the operator's tool for (a) backing up, (b) validating, (c) normalizing legacy shapes, and (d) preparing for the Phase-3 `scoreReason` switch and the Appendix-A SQLite import. Dependency-free Node ESM. Idempotent: safe to run any number of times.
 
 ```js
 // scripts/migrate-db.mjs
@@ -542,8 +540,10 @@ let db;
 try {
   db = JSON.parse(raw);
 } catch (e) {
-  console.error(`[migrate] ${DB} is not valid JSON (${e.message}). Inspect it manually; ` +
-    `the runtime store will quarantine it on next boot.`);
+  console.error(
+    `[migrate] ${DB} is not valid JSON (${e.message}). Inspect it manually; ` +
+      `the runtime store will quarantine it on next boot.`,
+  );
   process.exit(1);
 }
 if (!db || !Array.isArray(db.leads)) {
@@ -554,17 +554,35 @@ if (!db || !Array.isArray(db.leads)) {
 const fixes = [];
 const kept = [];
 for (const l of db.leads) {
-  if (!l || typeof l !== "object") { fixes.push("dropped a non-object entry"); continue; }
-  if (!l.id) { l.id = newId(); fixes.push(`generated id for "${String(l.name).slice(0, 40)}"`); }
-  if (typeof l.name !== "string" || !l.name.trim()) { fixes.push("dropped a lead with no name"); continue; }
-  if (!STAGES.includes(l.stage)) { l.stage = "new"; fixes.push(`stage reset to "new" for ${l.id}`); }
+  if (!l || typeof l !== "object") {
+    fixes.push("dropped a non-object entry");
+    continue;
+  }
+  if (!l.id) {
+    l.id = newId();
+    fixes.push(`generated id for "${String(l.name).slice(0, 40)}"`);
+  }
+  if (typeof l.name !== "string" || !l.name.trim()) {
+    fixes.push("dropped a lead with no name");
+    continue;
+  }
+  if (!STAGES.includes(l.stage)) {
+    l.stage = "new";
+    fixes.push(`stage reset to "new" for ${l.id}`);
+  }
   if (!Array.isArray(l.chat)) {
     fixes.push(`chat normalized to [] for ${l.id}`);
     l.chat = [];
   } else {
     l.chat = l.chat
-      .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string")
-      .map((m) => ({ role: m.role, text: m.text.slice(0, 4000), at: m.at ?? new Date().toISOString() }));
+      .filter(
+        (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string",
+      )
+      .map((m) => ({
+        role: m.role,
+        text: m.text.slice(0, 4000),
+        at: m.at ?? new Date().toISOString(),
+      }));
   }
   if (typeof l.score !== "number" || !Number.isFinite(l.score)) {
     l.score = 0;
@@ -581,7 +599,9 @@ for (const l of db.leads) {
   kept.push(l);
 }
 
-console.log(`[migrate] leads: ${db.leads.length} read, ${kept.length} kept, ${db.leads.length - kept.length} dropped`);
+console.log(
+  `[migrate] leads: ${db.leads.length} read, ${kept.length} kept, ${db.leads.length - kept.length} dropped`,
+);
 if (fixes.length) console.log(`[migrate] fixes:\n  - ${fixes.join("\n  - ")}`);
 else console.log("[migrate] no fixes needed");
 
@@ -628,7 +648,7 @@ Manual verification: run `node scripts/migrate-db.mjs --check` against a real `d
 
 ## 4) Phase 2 — Validation & Security (zod boundary, auth, SSRF, every route's final form)
 
-**Transitional notes:** (a) `scoreReason` remains a comma-joined `string` in this phase (Phase 3 switches it to `string[]`); (b) the WhatsApp-promotion regex stays inline in the enrich service until Phase 3 extracts it into the engine; (c) engine files themselves are only *touched* where Phase 2 requires (guard integration in `huntCrawl`/`enrich`/`audit`), with their full consolidation in Phase 3. Components are untouched in this phase except where the hardening doc's §4.12 error-surfacing is folded in — the full frontend pass is Phase 4.
+**Transitional notes:** (a) `scoreReason` remains a comma-joined `string` in this phase (Phase 3 switches it to `string[]`); (b) the WhatsApp-promotion regex stays inline in the enrich service until Phase 3 extracts it into the engine; (c) engine files themselves are only _touched_ where Phase 2 requires (guard integration in `huntCrawl`/`enrich`/`audit`), with their full consolidation in Phase 3. Components are untouched in this phase except where the hardening doc's §4.12 error-surfacing is folded in — the full frontend pass is Phase 4.
 
 ### 4.1 `src/lib/validation.ts` (new, complete — the zod boundary)
 
@@ -687,8 +707,8 @@ export const websiteSchema = z
       if (u.username || u.password) return false;
       const host = u.hostname.replace(/^\[/, "").replace(/\]$/, "").toLowerCase();
       if (!host) return false;
-      if (isBlockedHostname(host)) return false;         // localhost, *.local, *.internal, …
-      if (isPrivateIpLiteral(host)) return false;        // 127.0.0.1, 10.x, 192.168.x, ::1, …
+      if (isBlockedHostname(host)) return false; // localhost, *.local, *.internal, …
+      if (isPrivateIpLiteral(host)) return false; // 127.0.0.1, 10.x, 192.168.x, ::1, …
       // A public site needs a dotted hostname or an explicit (now-verified-public) IP literal.
       return host.includes(".") || host.includes(":");
     } catch {
@@ -851,13 +871,24 @@ import net from "node:net";
 /* ── errors ──────────────────────────────────────────────────────────────── */
 
 export type GuardCode =
-  | "BAD_URL" | "SCHEME" | "CREDENTIALS" | "PORT" | "HOSTNAME"
-  | "PRIVATE_ADDRESS" | "DNS_FAILURE" | "TOO_LARGE" | "REDIRECT" | "TIMEOUT"
+  | "BAD_URL"
+  | "SCHEME"
+  | "CREDENTIALS"
+  | "PORT"
+  | "HOSTNAME"
+  | "PRIVATE_ADDRESS"
+  | "DNS_FAILURE"
+  | "TOO_LARGE"
+  | "REDIRECT"
+  | "TIMEOUT"
   | "CONNECTION";
 
 export class GuardError extends Error {
   readonly name = "GuardError";
-  constructor(readonly code: GuardCode, message: string) {
+  constructor(
+    readonly code: GuardCode,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -973,11 +1004,11 @@ function isPrivateIPv6(ip: string): boolean {
       return isPrivateIPv4(v4);
     }
   }
-  if (g[0] < 0x0100) return true;                       // ::/8: unspecified, loopback, IPv4-compatible
-  if ((g[0] & 0xfe00) === 0xfc00) return true;          // fc00::/7 unique-local
-  if ((g[0] & 0xffc0) === 0xfe80) return true;          // fe80::/10 link-local
-  if ((g[0] & 0xff00) === 0xff00) return true;          // ff00::/8 multicast
-  if (g[0] === 0x2001 && g[1] === 0x0db8) return true;  // 2001:db8::/32 documentation
+  if (g[0] < 0x0100) return true; // ::/8: unspecified, loopback, IPv4-compatible
+  if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+  if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((g[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // 2001:db8::/32 documentation
   if (g[0] === 0x0100 && g.slice(1, 4).every((x) => x === 0)) return true; // 100::/64 discard
   return false;
 }
@@ -1019,16 +1050,21 @@ export async function assertPublicHttpUrl(input: string, opts: GuardOptions = {}
   } catch {
     throw new GuardError("BAD_URL", "Not a valid URL.");
   }
-  if (!ALLOWED_PROTOCOLS.has(url.protocol)) throw new GuardError("SCHEME", "Only http(s) URLs are allowed.");
-  if (url.username || url.password) throw new GuardError("CREDENTIALS", "URLs with embedded credentials are not allowed.");
+  if (!ALLOWED_PROTOCOLS.has(url.protocol))
+    throw new GuardError("SCHEME", "Only http(s) URLs are allowed.");
+  if (url.username || url.password)
+    throw new GuardError("CREDENTIALS", "URLs with embedded credentials are not allowed.");
 
   const port = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new GuardError("BAD_URL", "Invalid port.");
-  if (standardPortsOnly && port !== 80 && port !== 443) throw new GuardError("PORT", "Only ports 80 and 443 are allowed.");
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new GuardError("BAD_URL", "Invalid port.");
+  if (standardPortsOnly && port !== 80 && port !== 443)
+    throw new GuardError("PORT", "Only ports 80 and 443 are allowed.");
 
   const host = url.hostname.replace(/^\[/, "").replace(/\]$/, "").toLowerCase();
   if (!host) throw new GuardError("BAD_URL", "Missing host.");
-  if (isBlockedHostname(host)) throw new GuardError("HOSTNAME", "This host is blocked by outbound policy.");
+  if (isBlockedHostname(host))
+    throw new GuardError("HOSTNAME", "This host is blocked by outbound policy.");
 
   const literalFamily = net.isIP(host);
   if (literalFamily === 4 && !allowPrivate && isPrivateIPv4(host))
@@ -1049,7 +1085,8 @@ export async function assertPublicHttpUrl(input: string, opts: GuardOptions = {}
     // All-records policy: one private A/AAAA record is enough to reject.
     for (const a of addrs) {
       const bad = a.family === 4 ? isPrivateIPv4(a.address) : isPrivateIPv6(a.address);
-      if (bad) throw new GuardError("PRIVATE_ADDRESS", "Host resolves to a private or reserved address.");
+      if (bad)
+        throw new GuardError("PRIVATE_ADDRESS", "Host resolves to a private or reserved address.");
     }
   }
   return url.toString();
@@ -1062,9 +1099,9 @@ export async function assertPublicHttpUrl(input: string, opts: GuardOptions = {}
 const LEADFORGE_UA = "LeadForge/1.1 (self-hosted lead research dashboard)";
 
 export interface SafeFetchOptions extends GuardOptions {
-  timeoutMs?: number;      // default 15000
-  maxBytes?: number;       // default 2_000_000
-  maxRedirects?: number;   // default 3
+  timeoutMs?: number; // default 15000
+  maxBytes?: number; // default 2_000_000
+  maxRedirects?: number; // default 3
   /** Injectable transport for unit tests. */
   transport?: (url: string, o: { timeoutMs: number; maxBytes: number }) => Promise<RawResult>;
 }
@@ -1078,7 +1115,10 @@ export interface SafeFetchResult {
   ms: number;
 }
 
-export async function safeFetchText(url: string, opts: SafeFetchOptions = {}): Promise<SafeFetchResult> {
+export async function safeFetchText(
+  url: string,
+  opts: SafeFetchOptions = {},
+): Promise<SafeFetchResult> {
   const {
     timeoutMs = 15000,
     maxBytes = 2_000_000,
@@ -1092,7 +1132,13 @@ export async function safeFetchText(url: string, opts: SafeFetchOptions = {}): P
     current = await assertPublicHttpUrl(current, guard);
     const res = await transport(current, { timeoutMs, maxBytes });
 
-    if (res.status === 301 || res.status === 302 || res.status === 303 || res.status === 307 || res.status === 308) {
+    if (
+      res.status === 301 ||
+      res.status === 302 ||
+      res.status === 303 ||
+      res.status === 307 ||
+      res.status === 308
+    ) {
       const loc = res.headers.location;
       if (!loc) throw new GuardError("REDIRECT", "Redirect without a Location header.");
       const next = new URL(Array.isArray(loc) ? loc[0]! : loc, current);
@@ -1131,7 +1177,10 @@ export interface RawResult {
  * checked against the private-range blocklist), a DNS-rebinding flip between
  * assertPublicHttpUrl and connection cannot route us into a private network.
  */
-function rawRequest(urlStr: string, opts: { timeoutMs: number; maxBytes: number }): Promise<RawResult> {
+function rawRequest(
+  urlStr: string,
+  opts: { timeoutMs: number; maxBytes: number },
+): Promise<RawResult> {
   const url = new URL(urlStr);
   const isHttps = url.protocol === "https:";
   const mod = isHttps ? https : http;
@@ -1170,7 +1219,15 @@ function rawRequest(urlStr: string, opts: { timeoutMs: number; maxBytes: number 
             if (!usable.length) return cb(new Error("no usable addresses"), "", 0);
             for (const a of usable) {
               const bad = a.family === 4 ? isPrivateIPv4(a.address) : isPrivateIPv6(a.address);
-              if (bad) return cb(new GuardError("PRIVATE_ADDRESS", "Host resolves to a private or reserved address."), "", 0);
+              if (bad)
+                return cb(
+                  new GuardError(
+                    "PRIVATE_ADDRESS",
+                    "Host resolves to a private or reserved address.",
+                  ),
+                  "",
+                  0,
+                );
             }
             cb(null, usable[0]!.address, usable[0]!.family);
           });
@@ -1205,7 +1262,9 @@ function rawRequest(urlStr: string, opts: { timeoutMs: number; maxBytes: number 
       },
     );
 
-    req.on("timeout", () => fail(new GuardError("TIMEOUT", `Request timed out after ${opts.timeoutMs} ms.`)));
+    req.on("timeout", () =>
+      fail(new GuardError("TIMEOUT", `Request timed out after ${opts.timeoutMs} ms.`)),
+    );
     req.on("error", fail);
     req.end();
   });
@@ -1250,7 +1309,10 @@ function unauthorizedJson(why: "auth" | "setup"): NextResponse {
 function redirectToLogin(req: NextRequest, why: "auth" | "setup"): NextResponse {
   const url = req.nextUrl.clone();
   url.pathname = "/login";
-  url.search = why === "auth" && req.nextUrl.pathname !== "/" ? `?next=${encodeURIComponent(req.nextUrl.pathname)}` : "";
+  url.search =
+    why === "auth" && req.nextUrl.pathname !== "/"
+      ? `?next=${encodeURIComponent(req.nextUrl.pathname)}`
+      : "";
   const res = NextResponse.redirect(url);
   if (why === "auth") res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
   return res;
@@ -1262,13 +1324,20 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   // Logout is always allowed: it only clears a cookie.
   if (pathname === "/api/auth/logout") {
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, path: "/", sameSite: "strict", maxAge: 0 });
+    res.cookies.set(SESSION_COOKIE, "", {
+      httpOnly: true,
+      path: "/",
+      sameSite: "strict",
+      maxAge: 0,
+    });
     return res;
   }
 
   // Escape hatch for explicitly opt-in unauthenticated experiments.
   if (process.env.LEADFORGE_ALLOW_UNAUTHENTICATED === "1") {
-    console.warn("[auth] LEADFORGE_ALLOW_UNAUTHENTICATED=1 — the API boundary is DISABLED. Do not expose this server.");
+    console.warn(
+      "[auth] LEADFORGE_ALLOW_UNAUTHENTICATED=1 — the API boundary is DISABLED. Do not expose this server.",
+    );
     return NextResponse.next();
   }
 
@@ -1283,11 +1352,14 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
   // 1) Bearer / custom-header credentials (curl, scripts) — CSRF-immune by construction.
   const presented =
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? req.headers.get(TOKEN_HEADER) ?? "";
+    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
+    req.headers.get(TOKEN_HEADER) ??
+    "";
   const viaHeader = presented.length > 0 && (await verifyBearerToken(presented, token));
 
   // 2) Session cookie (browser UI).
-  const viaCookie = !viaHeader && (await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value, token));
+  const viaCookie =
+    !viaHeader && (await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value, token));
 
   if (!viaHeader && !viaCookie) {
     return pathname.startsWith("/api/") ? unauthorizedJson("auth") : redirectToLogin(req, "auth");
@@ -1475,7 +1547,14 @@ import { enrich } from "@/lib/engines/enrich";
 import { getLead, updateDb } from "@/lib/store";
 import { newDealId, newId } from "@/lib/ids";
 import { defaultStarterPrice } from "@/lib/pricing";
-import { STAGES, type AuditResult, type Candidate, type Lead, type Source, type Stage } from "@/lib/types";
+import {
+  STAGES,
+  type AuditResult,
+  type Candidate,
+  type Lead,
+  type Source,
+  type Stage,
+} from "@/lib/types";
 import type { LeadPatch } from "@/lib/validation";
 
 const CONTACT_FIELDS = new Set(["email", "phone", "whatsapp", "website", "instagram", "facebook"]);
@@ -1614,7 +1693,11 @@ export async function enrichLead(
   const patch = await enrich(lead); // network call outside the lock; GuardError propagates
   Object.assign(lead, patch);
   // TRANSITIONAL (Phase 3 moves this into the engine as whatsappFromPhone):
-  if (!lead.whatsapp && lead.phone && /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))) {
+  if (
+    !lead.whatsapp &&
+    lead.phone &&
+    /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))
+  ) {
     lead.whatsapp = lead.phone.replace(/\D/g, "");
   }
   const s = computeScore(lead);
@@ -1631,9 +1714,7 @@ export async function enrichLead(
   return { lead: updated, found: Object.keys(patch).length ? patch : null };
 }
 
-export async function auditLead(
-  id: string,
-): Promise<{ lead: Lead; audit: AuditResult } | null> {
+export async function auditLead(id: string): Promise<{ lead: Lead; audit: AuditResult } | null> {
   const lead = await getLead(id);
   if (!lead) return null;
 
@@ -1805,7 +1886,8 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   const parsed = huntSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   const body = parsed.data;
 
   try {
@@ -1842,7 +1924,10 @@ export async function POST(req: Request): Promise<NextResponse> {
       if (e instanceof GuardError) {
         // URL-policy violation is a client error, not an upstream failure.
         return NextResponse.json(
-          { error: "URL blocked by outbound policy — private, loopback, link-local and non-http(s) addresses are not fetchable." },
+          {
+            error:
+              "URL blocked by outbound policy — private, loopback, link-local and non-http(s) addresses are not fetchable.",
+          },
           { status: 400 },
         );
       }
@@ -1872,7 +1957,8 @@ export async function GET(): Promise<NextResponse> {
 
 export async function POST(req: Request): Promise<NextResponse> {
   const parsed = leadsPostSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   const body = parsed.data;
 
   if ("candidates" in body) {
@@ -1893,19 +1979,26 @@ import { listLeads } from "@/lib/store";
 import { deleteLead, patchLead } from "@/lib/services/lead-service";
 import { leadPatchSchema, formatZodError } from "@/lib/validation";
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
   const { id } = await params;
   if (id.length > 64) return NextResponse.json({ error: "Invalid lead id." }, { status: 400 });
 
   const parsed = leadPatchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
   const lead = await patchLead(id, parsed.data);
   if (!lead) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
   return NextResponse.json({ lead });
 }
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
   const { id } = await params;
   const removed = await deleteLead(id);
   if (!removed) return NextResponse.json({ error: "Lead not found." }, { status: 404 });
@@ -1934,7 +2027,8 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   const parsed = enrichSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
   try {
     const result = await enrichLead(parsed.data.id);
@@ -1974,7 +2068,8 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   const parsed = auditSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
 
   try {
     const result = await auditLead(parsed.data.id);
@@ -2005,7 +2100,8 @@ export const maxDuration = 60;
 
 export async function POST(req: Request): Promise<NextResponse> {
   const parsed = chatSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   const { id, message } = parsed.data; // 1..4000 chars — no more multi-MB pastes
 
   // 404 vs 409 need the pre-check; sendMessage re-validates under the lock.
@@ -2021,7 +2117,10 @@ export async function POST(req: Request): Promise<NextResponse> {
       return NextResponse.json({ error: e.message }, { status: 409 });
     }
     console.error("[chat]", e);
-    return NextResponse.json({ error: "The closer failed to reply. Check the server logs." }, { status: 500 });
+    return NextResponse.json(
+      { error: "The closer failed to reply. Check the server logs." },
+      { status: 500 },
+    );
   }
 }
 ```
@@ -2035,7 +2134,8 @@ import { dealSchema, formatZodError } from "@/lib/validation";
 
 export async function POST(req: Request): Promise<NextResponse> {
   const parsed = dealSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   const { id, action, price } = parsed.data;
 
   const result = await setDeal(id, action, price);
@@ -2073,13 +2173,16 @@ export async function POST(req: Request): Promise<NextResponse> {
   const rl = rateLimit(`send:${clientIp(req)}`, GLOBAL_HOURLY_SENDS, 3_600_000);
   if (!rl.ok) {
     return NextResponse.json(
-      { error: `Send limit reached (${GLOBAL_HOURLY_SENDS}/hour). Try again in ${rl.retryAfterSec}s.` },
+      {
+        error: `Send limit reached (${GLOBAL_HOURLY_SENDS}/hour). Try again in ${rl.retryAfterSec}s.`,
+      },
       { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } },
     );
   }
 
   const parsed = sendSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  if (!parsed.success)
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   const { id, subject, body } = parsed.data;
 
   const lead = await getLead(id);
@@ -2141,11 +2244,19 @@ export async function POST(req: Request): Promise<NextResponse> {
     };
     await recordSend(id, record);
 
-    return NextResponse.json({ ok: true, messageId: record.messageId, to: lead.email, sentAt: record.at });
+    return NextResponse.json({
+      ok: true,
+      messageId: record.messageId,
+      to: lead.email,
+      sentAt: record.at,
+    });
   } catch (e) {
     // Full detail server-side only; the client gets a fixed string (no SMTP fingerprinting).
     console.error("[outreach/send] SMTP failure:", e);
-    return NextResponse.json({ error: "The mail server rejected this send. Check the server logs." }, { status: 502 });
+    return NextResponse.json(
+      { error: "The mail server rejected this send. Check the server logs." },
+      { status: 502 },
+    );
   }
 }
 ```
@@ -2197,7 +2308,10 @@ const nextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+          },
           // Add Strict-Transport-Security ONLY when serving over TLS:
           // { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
@@ -2285,6 +2399,7 @@ export async function fetchT(
 ```
 
 Two rewires:
+
 - `hunt.ts` header (REPLACE lines 1–11): delete the local `UA` const and `fetchT` definition; `import type { Candidate } from "../types"; import { fetchT, LEADFORGE_UA } from "../http";`. Inside `huntMaps`, the direct Overpass `fetch` call's `headers: { "user-agent": UA }` becomes `headers: { "user-agent": LEADFORGE_UA }`.
 - `net/guard.ts`: delete the inline `const LEADFORGE_UA = "…"` and add `import { LEADFORGE_UA } from "../http";` (one-line change; everything else in the guard stays as quoted in §4.2).
 
@@ -2365,7 +2480,9 @@ export function ruleReply(lead: Lead, msg: string, history: ChatMessage[]): Nego
     return lockResult();
   }
 
-  if (detect(m, /(too )?(expensive|price|costly|budget|paisa|rate|mehnga|mahnga|discount|kam kar)/)) {
+  if (
+    detect(m, /(too )?(expensive|price|costly|budget|paisa|rate|mehnga|mahnga|discount|kam kar)/)
+  ) {
     return {
       reply: `Totally fair question. Two ways to look at it:\n\n1. You're currently losing ~${currency()}${(lead.audit?.estLeakPerMonth ?? 20000).toLocaleString("en-IN")}/month from this gap — the fix pays for itself in weeks.\n2. Starter package is a one-time ${currency()}${starterPrice()}, no monthly lock-in. Or Pro at ${currency()}${proPrice()} adds booking automation + 3 months of SEO.\n\nPrefer milestone payments? 50/50 split works. Shall I reserve this week's slot for you?`,
       stage: "negotiating",
@@ -2513,7 +2630,9 @@ export function extractContacts(html: string) {
   const emails = [...new Set((html.match(EMAIL_RE) ?? []).map((e) => e.toLowerCase()))].filter(
     (e) => !/\.(png|jpg|jpeg|gif|webp|svg|css|js)$/.test(e),
   );
-  const phones = [...new Set((html.match(PHONE_RE) ?? []).map(cleanPhone).filter(Boolean) as string[])];
+  const phones = [
+    ...new Set((html.match(PHONE_RE) ?? []).map(cleanPhone).filter(Boolean) as string[]),
+  ];
   const ig = html.match(IG_PATH_RE)?.[1]?.replace(/\.+$/, "");
   const fb = html.match(FB_PATH_RE)?.[1]?.replace(/\.+$/, "");
   const wa = html.match(/wa\.me\/(\+?\d{8,15})/)?.[1];
@@ -2543,45 +2662,45 @@ function escapeRe(s: string): string {
 **(c) Type+id dedupe, real phone key, trimmed website** (REPLACE lines 123–149, the loop body of `huntMaps`). Overpass node and way id sequences are independent — the numeric `Set<number>` silently dropped a real business whenever ids collided (audit §7.6). `t.contact` is not a real OSM key — the intended one is `contact:mobile` (audit §7.7). A whitespace-only `website` tag produced `"https:// "` (audit §7.8), and the non-null assertion is removed. The `NomPlace.place_id` dead field (audit §8.9) is deleted from the interface at line 36.
 
 ```ts
-  // Dedupe on type+id: node and way id spaces are independent.
-  const seen = new Set<string>();
-  const out: Candidate[] = [];
-  for (const el of data.elements ?? []) {
-    const key = `${el.type}-${el.id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const t = el.tags ?? {};
-    const name = t.name || t.operator || t.brand;
-    if (!name) continue;
-    const lat = el.lat ?? el.center?.lat;
-    const lon = el.lon ?? el.center?.lon;
-    const siteTag = (t.website ?? t["contact:website"])?.trim();
-    out.push({
-      id: `osm-${el.type}-${el.id}`,
-      name,
-      category: t.amenity ?? t.shop ?? t.office ?? t.tourism ?? t.leisure ?? niche,
-      city,
-      address:
-        [t["addr:housenumber"], t["addr:street"], t["addr:suburb"], t["addr:city"]]
-          .filter(Boolean)
-          .join(" ") || undefined,
-      phone:
-        t.phone ??
-        t["contact:phone"] ??
-        t["contact:mobile"] ?? // the real OSM key — `t.contact` never exists (audit §7.7)
-        cleanPhone(t.phone ?? t["contact:phone"] ?? t["contact:mobile"] ?? "") ??
-        undefined,
-      website: siteTag ? normalizeUrl(siteTag) : undefined,
-      email: t.email ?? t["contact:email"] ?? undefined,
-      whatsapp: t["contact:whatsapp"] ?? undefined,
-      instagram: t["contact:instagram"]?.split("/").filter(Boolean).pop(),
-      facebook: t["contact:facebook"]?.split("/").filter(Boolean).pop(),
-      source: "maps",
-      meta: `${t.cuisine ? `${t.cuisine} · ` : ""}${lat && lon ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : ""}${t.opening_hours ? ` · ${t.opening_hours}` : ""}`,
-    });
-    if (out.length >= limit) break;
-  }
-  return out;
+// Dedupe on type+id: node and way id spaces are independent.
+const seen = new Set<string>();
+const out: Candidate[] = [];
+for (const el of data.elements ?? []) {
+  const key = `${el.type}-${el.id}`;
+  if (seen.has(key)) continue;
+  seen.add(key);
+  const t = el.tags ?? {};
+  const name = t.name || t.operator || t.brand;
+  if (!name) continue;
+  const lat = el.lat ?? el.center?.lat;
+  const lon = el.lon ?? el.center?.lon;
+  const siteTag = (t.website ?? t["contact:website"])?.trim();
+  out.push({
+    id: `osm-${el.type}-${el.id}`,
+    name,
+    category: t.amenity ?? t.shop ?? t.office ?? t.tourism ?? t.leisure ?? niche,
+    city,
+    address:
+      [t["addr:housenumber"], t["addr:street"], t["addr:suburb"], t["addr:city"]]
+        .filter(Boolean)
+        .join(" ") || undefined,
+    phone:
+      t.phone ??
+      t["contact:phone"] ??
+      t["contact:mobile"] ?? // the real OSM key — `t.contact` never exists (audit §7.7)
+      cleanPhone(t.phone ?? t["contact:phone"] ?? t["contact:mobile"] ?? "") ??
+      undefined,
+    website: siteTag ? normalizeUrl(siteTag) : undefined,
+    email: t.email ?? t["contact:email"] ?? undefined,
+    whatsapp: t["contact:whatsapp"] ?? undefined,
+    instagram: t["contact:instagram"]?.split("/").filter(Boolean).pop(),
+    facebook: t["contact:facebook"]?.split("/").filter(Boolean).pop(),
+    source: "maps",
+    meta: `${t.cuisine ? `${t.cuisine} · ` : ""}${lat && lon ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : ""}${t.opening_hours ? ` · ${t.opening_hours}` : ""}`,
+  });
+  if (out.length >= limit) break;
+}
+return out;
 ```
 
 `huntCrawl` needs no further change in this phase — its guarded form landed in Phase 2 (§4.11). `huntSearch` gains one trim so bulk add passes `candidateSchema`: in the `.map((r, i) => ({…}))`, `category: query` becomes `category: query.slice(0, 200)` (the schema cap for candidates — see the Phase 2 note under §4.1; `manualLeadSchema` keeps 80 for hand-typed categories).
@@ -2592,10 +2711,10 @@ The promotion heuristic (`/^\+?9[1-8]?[6-9]\d{9}$/` and digit-stripping) moves f
 
 ```ts
 // in lead-service.ts enrichLead — REPLACE the TRANSITIONAL block with:
-  if (!lead.whatsapp) {
-    const wa = whatsappFromPhone(lead.phone);
-    if (wa) lead.whatsapp = wa;
-  }
+if (!lead.whatsapp) {
+  const wa = whatsappFromPhone(lead.phone);
+  if (wa) lead.whatsapp = wa;
+}
 ```
 
 ```ts
@@ -2651,8 +2770,8 @@ export async function enrich(lead: Lead): Promise<Partial<Lead>> {
     }
   }
 
-  const email = [...new Set(contacts.emails)].find((e) =>
-    !/^(noreply|no-reply|donotreply|support@wordpress)/.test(e),
+  const email = [...new Set(contacts.emails)].find(
+    (e) => !/^(noreply|no-reply|donotreply|support@wordpress)/.test(e),
   );
   if (!lead.email && email) patch.email = email;
   if (!lead.phone && contacts.phones[0]) patch.phone = contacts.phones[0];
@@ -2684,16 +2803,19 @@ export interface SequenceMsg {
 }
 
 function gapLine(l: Lead): string {
-  if (!l.website) return `right now customers searching "${l.category ?? l.name}" online can't find you at all`;
+  if (!l.website)
+    return `right now customers searching "${l.category ?? l.name}" online can't find you at all`;
   if (l.audit && !l.audit.ok) return "your website isn't loading for visitors right now";
   if (l.audit && l.audit.ms > 3000)
     return `your site takes ${(l.audit.ms / 1000).toFixed(1)}s to load on mobile — most visitors leave before it opens`;
-  if (l.audit && !l.audit.hasViewport) return "your website isn't built for mobile screens where most of your customers are";
+  if (l.audit && !l.audit.hasViewport)
+    return "your website isn't built for mobile screens where most of your customers are";
   return `your ${l.audit ? `${l.audit.score}/100` : ""} site is leaving bookings on the table`;
 }
 
 function leakLine(l: Lead): string {
-  if (l.audit?.estLeakPerMonth) return `that's roughly ${currency()}${l.audit.estLeakPerMonth.toLocaleString("en-IN")} in missed opportunity every month`;
+  if (l.audit?.estLeakPerMonth)
+    return `that's roughly ${currency()}${l.audit.estLeakPerMonth.toLocaleString("en-IN")} in missed opportunity every month`;
   return "every week without fixing this means missed enquiries";
 }
 
@@ -2718,7 +2840,9 @@ export function buildSequence(lead: Lead, channel: Channel, tone: Tone): Sequenc
       {
         day: 3,
         label: "Day 3 · Inaction cost",
-        subject: hi ? `Re: ${name} — har mahine kitna ja raha hai?` : `Re: what this is costing every month`,
+        subject: hi
+          ? `Re: ${name} — har mahine kitna ja raha hai?`
+          : `Re: what this is costing every month`,
         body: hi
           ? `Sir/Ma'am, pichle message mein point yeh tha: ${leakLine(lead)}.\n\nCompetitors jo mobile-friendly hain, wahi searches jeet rahe hain. Fix karna 7 din ka kaam hai, starting ${currency()}${starterPrice()} se.\n\n5 minute call rakhein? Aaj ya kal dono theek hai.`
           : `Following up with the number that matters: ${leakLine(lead)}.\n\nBusinesses that fix this usually recover it within weeks — the work takes ~7 days and starts at ${currency()}${starterPrice()}.\n\nOpen to a 5-minute call today or tomorrow?`,
@@ -2786,7 +2910,7 @@ export function outreachLinks(lead: Lead) {
   const first = buildSequence(lead, "whatsapp", "english")[0].body.replace(/\n/g, " ");
   return {
     whatsapp:
-      lead.whatsapp ?? lead.phone
+      (lead.whatsapp ?? lead.phone)
         ? `https://wa.me/${(lead.whatsapp ?? lead.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(first.slice(0, 600))}`
         : undefined,
     instagram: lead.instagram ? `https://ig.me/m/${lead.instagram}` : undefined,
@@ -2808,32 +2932,34 @@ Four coordinated changes in this phase (writer and reader switch together so no 
 3. The one-line frontend reader change (the only component touch in this phase), `LeadsPanel.tsx` line 178:
 
 ```tsx
-{(typeof l.scoreReason === "string" ? l.scoreReason.split(", ") : (l.scoreReason ?? [])).map((r, i) => (
-  <li key={i}>{r}</li>
-))}
+{
+  (typeof l.scoreReason === "string" ? l.scoreReason.split(", ") : (l.scoreReason ?? [])).map(
+    (r, i) => <li key={i}>{r}</li>,
+  );
+}
 ```
 
 4. `node scripts/migrate-db.mjs --reasons` — the script's gated step (§3.3) converts every stored `scoreReason` string to an array. Run once after deploying this phase.
 
 ### 5.8 Dead code ledger — everything from audit §8 and where it died
 
-| Item | Where | Removed in |
-|---|---|---|
-| `platform` ternary + `void platform` | `outreach.ts:95-96` | Phase 3 (§5.6) |
-| `void lead;` | `outreach/send/route.ts:42` | Phase 2 (route rewrite) |
-| Both-branches-equal ternary | `negotiator.ts:99` | Phase 3 (§5.3) |
-| `NEXT_PUBLIC_GEMINI` constant-output branch | `InboxPanel.tsx:120` | Phase 4 (§6.3) |
-| `bg-indigo-soft` non-existent class | `page.tsx:64` | Phase 4 (§6.2) |
-| `t.contact` phone branch | `hunt.ts:139` | Phase 3 (§5.4c) |
-| `NomPlace.place_id` | `hunt.ts:36` | Phase 3 (§5.4c) |
-| `appendChat` PATCH channel (never sent by any client) | `[id]/route.ts:16-17` | Phase 2 (route rewrite) |
-| `Lead.notes` | `types.ts` — **kept**: now PATCHable via `leadPatchSchema.notes` and rendered by Phase 5's UI additions; a missing feature, not dead weight |
-| `AuditResult.title`, `ChatMessage.at` unused in UI | **kept**; Phase 4's re-audit cell displays `audit.at`, chat timestamps remain available |
-| `dev.log` stale artifact + phantom `/api/status` poller | repo root | Phase 0 (`rm dev.log`); the poller is external — README troubleshooting note added in Phase 5 |
+| Item                                                    | Where                                                                                                                                       | Removed in                                                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `platform` ternary + `void platform`                    | `outreach.ts:95-96`                                                                                                                         | Phase 3 (§5.6)                                                                                |
+| `void lead;`                                            | `outreach/send/route.ts:42`                                                                                                                 | Phase 2 (route rewrite)                                                                       |
+| Both-branches-equal ternary                             | `negotiator.ts:99`                                                                                                                          | Phase 3 (§5.3)                                                                                |
+| `NEXT_PUBLIC_GEMINI` constant-output branch             | `InboxPanel.tsx:120`                                                                                                                        | Phase 4 (§6.3)                                                                                |
+| `bg-indigo-soft` non-existent class                     | `page.tsx:64`                                                                                                                               | Phase 4 (§6.2)                                                                                |
+| `t.contact` phone branch                                | `hunt.ts:139`                                                                                                                               | Phase 3 (§5.4c)                                                                               |
+| `NomPlace.place_id`                                     | `hunt.ts:36`                                                                                                                                | Phase 3 (§5.4c)                                                                               |
+| `appendChat` PATCH channel (never sent by any client)   | `[id]/route.ts:16-17`                                                                                                                       | Phase 2 (route rewrite)                                                                       |
+| `Lead.notes`                                            | `types.ts` — **kept**: now PATCHable via `leadPatchSchema.notes` and rendered by Phase 5's UI additions; a missing feature, not dead weight |
+| `AuditResult.title`, `ChatMessage.at` unused in UI      | **kept**; Phase 4's re-audit cell displays `audit.at`, chat timestamps remain available                                                     |
+| `dev.log` stale artifact + phantom `/api/status` poller | repo root                                                                                                                                   | Phase 0 (`rm dev.log`); the poller is external — README troubleshooting note added in Phase 5 |
 
 ### 5.9 Phase 3 acceptance criteria
 
-1. **Engine suite green** — install `tests/helpers/fetch-mock.ts` + `tests/helpers/factories.ts` and the six files `tests/unit/{score,negotiator,hunt,audit,outreach,enrich}.test.ts` per `leadforge-tests-engines.md`. The suite pins, among others: `"ok"` from a *new* lead does **not** lock; `"ok"` from *negotiating* locks with `starterPriceNumber()`; a `DEAL_LOCKED`-bearing Gemini reply on a fresh lead does not lock; `instagram.com/reel/Cxyz` and `facebook.com/profile.php?id=1` extract no handle while `instagram.com/salonshree` does; `escapeRe('x";out meta;//')` yields no raw `"`; `huntMaps` dedupes `node-1` and `way-1` separately; `whatsappFromPhone("+91 98765 43210")` promotes.
+1. **Engine suite green** — install `tests/helpers/fetch-mock.ts` + `tests/helpers/factories.ts` and the six files `tests/unit/{score,negotiator,hunt,audit,outreach,enrich}.test.ts` per `leadforge-tests-engines.md`. The suite pins, among others: `"ok"` from a _new_ lead does **not** lock; `"ok"` from _negotiating_ locks with `starterPriceNumber()`; a `DEAL_LOCKED`-bearing Gemini reply on a fresh lead does not lock; `instagram.com/reel/Cxyz` and `facebook.com/profile.php?id=1` extract no handle while `instagram.com/salonshree` does; `escapeRe('x";out meta;//')` yields no raw `"`; `huntMaps` dedupes `node-1` and `way-1` separately; `whatsappFromPhone("+91 98765 43210")` promotes.
 2. **Live smoke:** a real maps hunt for a known niche+city returns candidates (the composed QL still executes); enrich/audit still fill fields; one full hunt → add → enrich → audit → chat → lock pass in the UI.
 3. `npm run typecheck && npm run lint && npm test && npm run build` green.
 4. `grep -rn "void " src/` → only intentional voids (none expected); `grep -rn "LEADFORGE_PRICE_STARTER" src/` → only `lib/pricing.ts`; `grep -rn "user-agent" src/lib` → only `http.ts` + `guard.ts` importing it.
@@ -2982,7 +3108,9 @@ export default function Home() {
               <p className="text-[15px] font-bold leading-none tracking-tight">
                 Lead<span className="text-indigo-600">Forge</span>
               </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">Hunt · Reach · Close</p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">
+                Hunt · Reach · Close
+              </p>
             </div>
           </div>
 
@@ -2999,15 +3127,15 @@ export default function Home() {
               >
                 {t.icon} {t.label}
                 {t.id === "leads" && leads.length > 0 && (
-                  <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">{leads.length}</span>
+                  <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">
+                    {leads.length}
+                  </span>
                 )}
               </button>
             ))}
           </nav>
 
-          <p className="ml-auto hidden text-[11px] text-slate-300 md:block">
-            Aarav × ox-alpha
-          </p>
+          <p className="ml-auto hidden text-[11px] text-slate-300 md:block">Aarav × ox-alpha</p>
         </div>
       </header>
 
@@ -3051,7 +3179,15 @@ The optimistic bubble becomes hook-driven with rollback; `decide()` checks `res.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, CheckCheck, FileSignature, MessagesSquare, SendHorizonal, Trophy, X } from "lucide-react";
+import {
+  Bot,
+  CheckCheck,
+  FileSignature,
+  MessagesSquare,
+  SendHorizonal,
+  Trophy,
+  X,
+} from "lucide-react";
 import type { ChatMessage, Lead } from "@/lib/types";
 import { Empty, Spinner, fireConfetti } from "./ui";
 
@@ -3182,7 +3318,9 @@ export default function InboxPanel({
               }`}
             >
               <p className="truncate text-sm font-medium">{l.name}</p>
-              <p className="text-xs capitalize text-slate-400">{l.stage} · score {l.score}</p>
+              <p className="text-xs capitalize text-slate-400">
+                {l.stage} · score {l.score}
+              </p>
             </button>
           ))}
       </aside>
@@ -3190,7 +3328,9 @@ export default function InboxPanel({
       {/* chat */}
       <section className="card flex h-[70vh] flex-col overflow-hidden">
         {!lead ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-slate-400">Select a conversation</div>
+          <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
+            Select a conversation
+          </div>
         ) : (
           <>
             <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
@@ -3215,10 +3355,18 @@ export default function InboxPanel({
               <div className="flex shrink-0 gap-1.5">
                 {lead.stage !== "won" && (
                   <>
-                    <button className="btn-xs !text-emerald-600" onClick={() => decide("lock")} disabled={busy}>
+                    <button
+                      className="btn-xs !text-emerald-600"
+                      onClick={() => decide("lock")}
+                      disabled={busy}
+                    >
                       <Trophy className="h-3 w-3" /> Won
                     </button>
-                    <button className="btn-xs !text-rose-500" onClick={() => decide("lose")} disabled={busy}>
+                    <button
+                      className="btn-xs !text-rose-500"
+                      onClick={() => decide("lose")}
+                      disabled={busy}
+                    >
                       <X className="h-3 w-3" /> Lost
                     </button>
                   </>
@@ -3234,12 +3382,15 @@ export default function InboxPanel({
             <div className="flex-1 space-y-3 overflow-y-auto bg-[#fafafa] p-5">
               {lead.chat.length === 0 && (
                 <p className="mx-auto max-w-sm rounded-lg border border-dashed border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
-                  Paste your prospect&apos;s reply here (WhatsApp/IG/email). DealLock reads their objection and writes
-                  your next winning message.
+                  Paste your prospect&apos;s reply here (WhatsApp/IG/email). DealLock reads their
+                  objection and writes your next winning message.
                 </p>
               )}
               {lead.chat.map((m, i) => (
-                <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  key={i}
+                  className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+                >
                   <div
                     className={`pop max-w-[78%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                       m.role === "user"
@@ -3267,7 +3418,9 @@ export default function InboxPanel({
             </div>
 
             {sendError && (
-              <p className="border-t border-rose-100 bg-rose-50 px-5 py-2 text-xs text-rose-600">{sendError}</p>
+              <p className="border-t border-rose-100 bg-rose-50 px-5 py-2 text-xs text-rose-600">
+                {sendError}
+              </p>
             )}
 
             <footer className="border-t border-slate-100 p-3">
@@ -3285,7 +3438,11 @@ export default function InboxPanel({
                     }
                   }}
                 />
-                <button className="btn-primary !px-3.5" onClick={send} disabled={busy || !draft.trim()}>
+                <button
+                  className="btn-primary !px-3.5"
+                  onClick={send}
+                  disabled={busy || !draft.trim()}
+                >
                   <SendHorizonal className="h-4 w-4" />
                 </button>
               </div>
@@ -3441,115 +3598,114 @@ The strict `huntSchema` rejects unknown keys, so the body must be built **per mo
 
 ```tsx
 // 1) new state:
-  const [panelError, setPanelError] = useState<string | null>(null);
+const [panelError, setPanelError] = useState<string | null>(null);
 
 // 2) REPLACE enrich(l):
-  async function enrich(l: Lead) {
-    setBusyId(l.id);
-    setPanelError(null);
-    try {
-      const res = await fetch("/api/enrich", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: l.id }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setPanelError(data.error ?? `Enrich failed (${res.status}).`);
-        return;
-      }
-      await refresh();
-    } catch {
-      setPanelError("Network error — enrich did not run.");
-    } finally {
-      setBusyId(null);
+async function enrich(l: Lead) {
+  setBusyId(l.id);
+  setPanelError(null);
+  try {
+    const res = await fetch("/api/enrich", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: l.id }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setPanelError(data.error ?? `Enrich failed (${res.status}).`);
+      return;
     }
+    await refresh();
+  } catch {
+    setPanelError("Network error — enrich did not run.");
+  } finally {
+    setBusyId(null);
   }
+}
 
 // 3) REPLACE audit(l) — now also a re-audit path; the route overwrites lead.audit:
-  async function audit(l: Lead) {
-    setBusyId(l.id);
-    setPanelError(null);
-    try {
-      const res = await fetch("/api/audit", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: l.id }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { lead?: Lead; error?: string };
-      if (!res.ok || !data.lead) {
-        setPanelError(data.error ?? `Audit failed (${res.status}).`);
-        return;
-      }
-      setOpen(data.lead.id); // keep expanded to show the fresh audit
-      await refresh();
-    } finally {
-      setBusyId(null);
+async function audit(l: Lead) {
+  setBusyId(l.id);
+  setPanelError(null);
+  try {
+    const res = await fetch("/api/audit", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: l.id }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { lead?: Lead; error?: string };
+    if (!res.ok || !data.lead) {
+      setPanelError(data.error ?? `Audit failed (${res.status}).`);
+      return;
     }
+    setOpen(data.lead.id); // keep expanded to show the fresh audit
+    await refresh();
+  } finally {
+    setBusyId(null);
   }
+}
 
 // 4) REPLACE remove(l.id) — confirm-before-delete (audit §7.11):
-  async function remove(l: Lead) {
-    if (!window.confirm(`Delete "${l.name}"? This permanently removes the lead and its chat history.`)) return;
-    setBusyId(l.id);
-    setPanelError(null);
-    try {
-      const res = await fetch(`/api/leads/${l.id}`, { method: "DELETE" });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setPanelError(data.error ?? `Delete failed (${res.status}).`);
-        return;
-      }
-      await refresh();
-    } finally {
-      setBusyId(null);
+async function remove(l: Lead) {
+  if (
+    !window.confirm(`Delete "${l.name}"? This permanently removes the lead and its chat history.`)
+  )
+    return;
+  setBusyId(l.id);
+  setPanelError(null);
+  try {
+    const res = await fetch(`/api/leads/${l.id}`, { method: "DELETE" });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setPanelError(data.error ?? `Delete failed (${res.status}).`);
+      return;
     }
+    await refresh();
+  } finally {
+    setBusyId(null);
   }
+}
 
 // 5) the delete button's onClick becomes: onClick={() => remove(l)}
 
 // 6) ADD next to the table top (before <table>):
-      {panelError && (
-        <div className="border-b border-rose-100 bg-rose-50 px-5 py-2.5 text-sm text-rose-600">{panelError}</div>
-      )}
+{
+  panelError && (
+    <div className="border-b border-rose-100 bg-rose-50 px-5 py-2.5 text-sm text-rose-600">
+      {panelError}
+    </div>
+  );
+}
 
 // 7) REPLACE the expanded-row audit cell so the button always exists:
-                      <div className="space-y-1.5">
-                        <p className="label mb-0">Site audit</p>
-                        {l.audit && (
-                          <ul className="space-y-0.5 text-xs text-slate-500">
-                            <li>
-                              Quality <b className="text-slate-700">{l.audit.score}/100</b> ·{" "}
-                              {l.audit.ok ? `${(l.audit.ms / 1000).toFixed(1)}s load` : "unreachable"} ·{" "}
-                              {l.audit.https ? "HTTPS ✓" : "HTTPS ✗"}
-                            </li>
-                            <li>
-                              Est. leak{" "}
-                              <b className="text-rose-600">
-                                ₹{l.audit.estLeakPerMonth.toLocaleString("en-IN")}/mo
-                              </b>
-                            </li>
-                            {l.audit.notes.map((n, i) => (
-                              <li key={i}>· {n}</li>
-                            ))}
-                            <li className="text-slate-300">
-                              audited {new Date(l.audit.at).toLocaleString()}
-                            </li>
-                          </ul>
-                        )}
-                        <button
-                          className="btn-xs"
-                          onClick={() => audit(l)}
-                          disabled={!l.website || busyId === l.id}
-                        >
-                          <Search className="h-3 w-3" /> {l.audit ? "Re-run audit" : "Run audit"}
-                        </button>
-                        {l.dealId && (
-                          <p className="mt-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
-                            Deal {l.dealId} · ₹{Number(l.dealValue ?? 0).toLocaleString("en-IN")}
-                          </p>
-                        )}
-                      </div>
+<div className="space-y-1.5">
+  <p className="label mb-0">Site audit</p>
+  {l.audit && (
+    <ul className="space-y-0.5 text-xs text-slate-500">
+      <li>
+        Quality <b className="text-slate-700">{l.audit.score}/100</b> ·{" "}
+        {l.audit.ok ? `${(l.audit.ms / 1000).toFixed(1)}s load` : "unreachable"} ·{" "}
+        {l.audit.https ? "HTTPS ✓" : "HTTPS ✗"}
+      </li>
+      <li>
+        Est. leak{" "}
+        <b className="text-rose-600">₹{l.audit.estLeakPerMonth.toLocaleString("en-IN")}/mo</b>
+      </li>
+      {l.audit.notes.map((n, i) => (
+        <li key={i}>· {n}</li>
+      ))}
+      <li className="text-slate-300">audited {new Date(l.audit.at).toLocaleString()}</li>
+    </ul>
+  )}
+  <button className="btn-xs" onClick={() => audit(l)} disabled={!l.website || busyId === l.id}>
+    <Search className="h-3 w-3" /> {l.audit ? "Re-run audit" : "Run audit"}
+  </button>
+  {l.dealId && (
+    <p className="mt-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
+      Deal {l.dealId} · ₹{Number(l.dealValue ?? 0).toLocaleString("en-IN")}
+    </p>
+  )}
+</div>;
 
 // 8) scoreReason rendering was already made type-safe in Phase 3 (§5.7 item 3).
 ```
@@ -3558,59 +3714,67 @@ The strict `huntSchema` rejects unknown keys, so the body must be built **per mo
 
 ```tsx
 // OutreachPanel.tsx — REPLACE sendEmail(m):
-  async function sendEmail(m: SequenceMsg) {
-    if (!lead?.email || !m.subject) return;
-    setSending(true);
-    setSendNote(null);
-    try {
-      const res = await fetch("/api/outreach/send", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: lead.id, to: lead.email, subject: m.subject, body: m.body }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; to?: string };
-      if (!res.ok || !data.ok) {
-        setSendNote(data.error ?? `Send failed (${res.status})`);
-        return;
-      }
-      setSendNote(`Sent ✓ to ${data.to} — recorded on the lead's send log.`);
-    } catch {
-      setSendNote("Network error — the email was not sent.");
-    } finally {
-      setSending(false);
+async function sendEmail(m: SequenceMsg) {
+  if (!lead?.email || !m.subject) return;
+  setSending(true);
+  setSendNote(null);
+  try {
+    const res = await fetch("/api/outreach/send", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: lead.id, to: lead.email, subject: m.subject, body: m.body }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      to?: string;
+    };
+    if (!res.ok || !data.ok) {
+      setSendNote(data.error ?? `Send failed (${res.status})`);
+      return;
     }
+    setSendNote(`Sent ✓ to ${data.to} — recorded on the lead's send log.`);
+  } catch {
+    setSendNote("Network error — the email was not sent.");
+  } finally {
+    setSending(false);
   }
+}
 ```
 
 ```tsx
 // PipelinePanel.tsx — REPLACE move(lead, dir) + add error state:
-  const [moveError, setMoveError] = useState<string | null>(null);
+const [moveError, setMoveError] = useState<string | null>(null);
 
-  async function move(lead: Lead, dir: -1 | 1) {
-    setMoveError(null);
-    const i = STAGES.indexOf(lead.stage);
-    const next = STAGES[Math.min(Math.max(i + dir, 0), STAGES.length - 1)];
-    try {
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ stageTo: next }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setMoveError(data.error ?? `Move failed (${res.status}).`);
-        return;
-      }
-      await refresh();
-    } catch {
-      setMoveError("Network error — the move was not saved.");
+async function move(lead: Lead, dir: -1 | 1) {
+  setMoveError(null);
+  const i = STAGES.indexOf(lead.stage);
+  const next = STAGES[Math.min(Math.max(i + dir, 0), STAGES.length - 1)];
+  try {
+    const res = await fetch(`/api/leads/${lead.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ stageTo: next }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setMoveError(data.error ?? `Move failed (${res.status}).`);
+      return;
     }
+    await refresh();
+  } catch {
+    setMoveError("Network error — the move was not saved.");
   }
+}
 
 // ADD under the totals card:
-      {moveError && (
-        <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-600">{moveError}</div>
-      )}
+{
+  moveError && (
+    <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+      {moveError}
+    </div>
+  );
+}
 ```
 
 ### 6.7 App Router boundaries (new files, complete)
@@ -3706,51 +3870,55 @@ export default function NotFound() {
 Replace the modal JSX inside `InboxPanel.tsx` (the block quoted at the end of §6.3) with:
 
 ```tsx
-      {/* deal record modal — honest framing: this is an internal record, not a contract */}
-      {contract && contract.dealId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
-          onClick={() => setContract(null)}
-        >
-          <div className="card pop w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center gap-2 text-emerald-600">
-              <Trophy className="h-6 w-6" />
-              <h3 className="text-lg font-semibold">Deal Locked — Deal Record</h3>
-            </div>
-            <dl className="space-y-2 rounded-lg bg-emerald-50/60 p-4 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Deal ID</dt>
-                <dd className="font-mono font-semibold">{contract.dealId}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Client</dt>
-                <dd className="font-medium">{contract.name}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Value</dt>
-                <dd className="font-semibold text-emerald-700">
-                  ₹{Number(contract.dealValue ?? 0).toLocaleString("en-IN")}
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Agreed terms</dt>
-                <dd>50% advance · 7-day delivery</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Recorded</dt>
-                <dd>{new Date().toLocaleString()}</dd>
-              </div>
-            </dl>
-            <p className="mt-3 text-xs text-slate-400">
-              Internal record generated by the DealLock assistant from the conversation — not a signed
-              contract. Issue a written agreement before invoicing.
-            </p>
-            <button className="btn-primary mt-4 w-full" onClick={() => setContract(null)}>
-              Done 🎉
-            </button>
-          </div>
+{
+  /* deal record modal — honest framing: this is an internal record, not a contract */
+}
+{
+  contract && contract.dealId && (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+      onClick={() => setContract(null)}
+    >
+      <div className="card pop w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center gap-2 text-emerald-600">
+          <Trophy className="h-6 w-6" />
+          <h3 className="text-lg font-semibold">Deal Locked — Deal Record</h3>
         </div>
-      )}
+        <dl className="space-y-2 rounded-lg bg-emerald-50/60 p-4 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Deal ID</dt>
+            <dd className="font-mono font-semibold">{contract.dealId}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Client</dt>
+            <dd className="font-medium">{contract.name}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Value</dt>
+            <dd className="font-semibold text-emerald-700">
+              ₹{Number(contract.dealValue ?? 0).toLocaleString("en-IN")}
+            </dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Agreed terms</dt>
+            <dd>50% advance · 7-day delivery</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Recorded</dt>
+            <dd>{new Date().toLocaleString()}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-xs text-slate-400">
+          Internal record generated by the DealLock assistant from the conversation — not a signed
+          contract. Issue a written agreement before invoicing.
+        </p>
+        <button className="btn-primary mt-4 w-full" onClick={() => setContract(null)}>
+          Done 🎉
+        </button>
+      </div>
+    </div>
+  );
+}
 ```
 
 (`FileSignature` import in InboxPanel is replaced by `Trophy`, which is already imported.)
@@ -3779,7 +3947,8 @@ Also relabel the invented figure honestly (audit T6): in the LeadsPanel audit ce
 
 ```tsx
 <li className="text-slate-300">
-  Estimate: heuristic from load time, HTTPS, mobile viewport and CTA signals — not a measured figure.
+  Estimate: heuristic from load time, HTTPS, mobile viewport and CTA signals — not a measured
+  figure.
 </li>
 ```
 
@@ -3805,7 +3974,7 @@ Replace the marketing copy (`README.md`, 71 lines) with a factual document in th
 export interface Lead {
   // …existing fields…
   doNotContact?: boolean; // suppression flag (Phase 2) — settable from the UI now
-  optInAt?: string;       // ISO timestamp when this lead opted in (reply YES, form, etc.)
+  optInAt?: string; // ISO timestamp when this lead opted in (reply YES, form, etc.)
   sendLog?: SendRecord[];
 }
 ```
@@ -3816,46 +3985,48 @@ export interface Lead {
 
 ```tsx
 // LeadsPanel.tsx — ADD to the actions cell (after the Chat button):
-                  <button
-                    className="btn-xs"
-                    onClick={async () => {
-                      const res = await fetch(`/api/leads/${l.id}`, {
-                        method: "PATCH",
-                        headers: { "content-type": "application/json" },
-                        body: JSON.stringify({ doNotContact: !l.doNotContact }),
-                      });
-                      if (res.ok) await refresh();
-                    }}
-                    title="Suppress all outreach for this lead"
-                  >
-                    {l.doNotContact ? "Enable contact" : "Do not contact"}
-                  </button>
+<button
+  className="btn-xs"
+  onClick={async () => {
+    const res = await fetch(`/api/leads/${l.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ doNotContact: !l.doNotContact }),
+    });
+    if (res.ok) await refresh();
+  }}
+  title="Suppress all outreach for this lead"
+>
+  {l.doNotContact ? "Enable contact" : "Do not contact"}
+</button>
 ```
 
 ```tsx
 // OutreachPanel.tsx — in generate(), REPLACE the guard:
-  function generate() {
-    if (!lead) return;
-    if (lead.doNotContact) {
-      setMsgs(null);
-      setSendNote("This lead is marked do-not-contact — drafts are suppressed.");
-      return;
-    }
-    setMsgs(buildSequence(lead, channel, tone));
-    setSendNote(null);
+function generate() {
+  if (!lead) return;
+  if (lead.doNotContact) {
+    setMsgs(null);
+    setSendNote("This lead is marked do-not-contact — drafts are suppressed.");
+    return;
   }
+  setMsgs(buildSequence(lead, channel, tone));
+  setSendNote(null);
+}
 // and render `sendNote` unconditionally (move it out of the `msgs &&` block).
 ```
 
 The send route already honors the flag (409) and records the durable send log (§4.10 route 9); the send log becomes visible in the LeadsPanel expanded contact cell:
 
 ```tsx
-{l.sendLog && l.sendLog.length > 0 && (
-  <p className="text-xs text-slate-400">
-    {l.sendLog.length} email{l.sendLog.length === 1 ? "" : "s"} logged · last{" "}
-    {new Date(l.sendLog[l.sendLog.length - 1].at).toLocaleString()}
-  </p>
-)}
+{
+  l.sendLog && l.sendLog.length > 0 && (
+    <p className="text-xs text-slate-400">
+      {l.sendLog.length} email{l.sendLog.length === 1 ? "" : "s"} logged · last{" "}
+      {new Date(l.sendLog[l.sendLog.length - 1].at).toLocaleString()}
+    </p>
+  );
+}
 ```
 
 **(c) Unsubscribe footer in every email template** — appended to the three email-channel bodies only (DM platforms forbid footers):
@@ -3874,15 +4045,15 @@ export function emailFooter(): string {
 }
 ```
 
-Then wrap the three email bodies in `buildSequence`'s `channel === "email"` branch: change each `body: hi ? `…` : `…`` to `body: (hi ? `…` : `…`) + "\n\n" + emailFooter()`. The `List-Unsubscribe` header on actual sends is already in the Phase-2 route (§4.10 route 9) and activates when `MAIL_UNSUBSCRIBE` is set. Update the outreach snapshot tests accordingly (`tests/unit/outreach.test.ts` — stub `process.env.MAIL_POSTAL_ADDRESS` for deterministic bodies).
+Then wrap the three email bodies in `buildSequence`'s `channel === "email"` branch: change each `body: hi ? `…`:`…`` to `body: (hi ? `…`:`…`) + "\n\n" + emailFooter()`. The `List-Unsubscribe` header on actual sends is already in the Phase-2 route (§4.10 route 9) and activates when `MAIL_UNSUBSCRIBE` is set. Update the outreach snapshot tests accordingly (`tests/unit/outreach.test.ts` — stub `process.env.MAIL_POSTAL_ADDRESS` for deterministic bodies).
 
 **(d) Opt-in capture hook.** When the prospect replies YES in the Inbox and the turn is persisted, the conversation service stamps `optInAt` once:
 
 ```ts
 // conversation-service.ts — inside the updateDb callback, before the stage machine:
-    if (/^\s*(yes|haan|ha|ok(?:ay)?|done|deal|final|accept)\b/i.test(message) && !lead.optInAt) {
-      lead.optInAt = new Date().toISOString();
-    }
+if (/^\s*(yes|haan|ha|ok(?:ay)?|done|deal|final|accept)\b/i.test(message) && !lead.optInAt) {
+  lead.optInAt = new Date().toISOString();
+}
 ```
 
 ### 7.5 Phase 5 acceptance criteria
@@ -3923,45 +4094,45 @@ Rationale for placing storage before validation: Phase 2's services assume `upda
 
 ### 8.2 Checkpoint table (every phase ends green on all prior gates)
 
-| Phase | Gate commands | Test suites that must pass | Reference |
-|---|---|---|---|
-| 0 | `npm run typecheck && npm run lint && npm run format:check && npm run build` | — (infra only) | tests-engines §2.2/§2.4 installed |
-| 1 | Phase 0 gates + `npm test` + `node scripts/migrate-db.mjs --check` | store harness suites: round-trip, concurrency, quarantine, first-run | tests-routes §2 (harness) |
-| 2 | Phase 1 gates + curl acceptance set (§4.14) | guard suite; route handler suites (validation 400s, allowlist, deal/chat rules, auth/middleware) | hardening §5.3; tests-routes §2–§5 |
-| 3 | Phase 2 gates + `npm run test:coverage` (85/85/80 thresholds) | engine suites: score/negotiator/hunt/audit/outreach/enrich | tests-engines (full) |
-| 4 | Phase 3 gates + manual UI checklist (§6.8) | all prior suites (components untested by design; checklist is the gate) | — |
-| 5 | Phase 4 gates + compliance checklist (§7.5) | outreach snapshots (footer), all prior | — |
+| Phase | Gate commands                                                                | Test suites that must pass                                                                       | Reference                          |
+| ----- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| 0     | `npm run typecheck && npm run lint && npm run format:check && npm run build` | — (infra only)                                                                                   | tests-engines §2.2/§2.4 installed  |
+| 1     | Phase 0 gates + `npm test` + `node scripts/migrate-db.mjs --check`           | store harness suites: round-trip, concurrency, quarantine, first-run                             | tests-routes §2 (harness)          |
+| 2     | Phase 1 gates + curl acceptance set (§4.14)                                  | guard suite; route handler suites (validation 400s, allowlist, deal/chat rules, auth/middleware) | hardening §5.3; tests-routes §2–§5 |
+| 3     | Phase 2 gates + `npm run test:coverage` (85/85/80 thresholds)                | engine suites: score/negotiator/hunt/audit/outreach/enrich                                       | tests-engines (full)               |
+| 4     | Phase 3 gates + manual UI checklist (§6.8)                                   | all prior suites (components untested by design; checklist is the gate)                          | —                                  |
+| 5     | Phase 4 gates + compliance checklist (§7.5)                                  | outreach snapshots (footer), all prior                                                           | —                                  |
 
 **Final acceptance gate (all phases):** from a clean clone — `npm install && npm run typecheck && npm run lint && npm run format:check && npm test && npm run build` all succeed; with `LEADFORGE_TOKEN` set, the hardening doc's §2 walkthrough curl set produces only 400/401/403/409/429 responses and zero side effects; a legitimate operator session completes hunt → add → enrich → audit → outreach → chat → lock with no behavioral regression other than the intentional ones (auth required, relay closed, one-word lock gated, lost leads stay lost, failures visible, figures honest).
 
 ### 8.3 Complete commit sequence (24 commits, each a compiling checkpoint)
 
-| # | Phase | Commit |
-|---|---|---|
-| 1 | 0 | `chore: remove dev.log artifact, broaden gitignore for logs and store sidecars` |
-| 2 | 0 | `chore: add typecheck/lint/format/test scripts, loopback dev bind, zod + tooling deps` |
-| 3 | 0 | `chore: eslint flat config + prettier, one formatting pass` |
-| 4 | 0 | `ci: github actions workflow (typecheck, lint, format, test, build)` |
-| 5 | 0 | `test: vitest config + global setup` |
-| 6 | 1 | `feat(store): single-writer lock, atomic tmp+fsync+rename writes, corruption quarantine` |
-| 7 | 1 | `feat(store): updateDb transactional primitive; crypto-random uid` |
-| 8 | 1 | `chore(scripts): migrate-db validation/backup/normalization tool` |
-| 9 | 1 | `test(store): temp-dir harness + store suites` |
-| 10 | 2 | `feat(validation): strict zod schemas for every route body` |
-| 11 | 2 | `feat(net): outbound-URL guard (assertPublicHttpUrl + safeFetchText) + tests` |
-| 12 | 2 | `feat(auth): token/session auth middleware, login route + page, ratelimit` |
-| 13 | 2 | `feat(services): lead/conversation transaction services` |
-| 14 | 2 | `feat(routes): all 9 routes on validation+services; relay closed; lost-lead guard; deal price validation` |
-| 15 | 2 | `feat(security): security headers, health de-fingerprinting, env scaffolding, radar schema-compat patch` |
-| 16 | 3 | `refactor(http): one UA + one timeout wrapper` |
-| 17 | 3 | `refactor(ids): one id family` |
-| 18 | 3 | `refactor(engines): negotiator lock builder + gates; hunt escaper/dedupe/regexes; enrich promotion; outreach pricing` |
-| 19 | 3 | `refactor(types): scoreReason as string[] end-to-end + migration --reasons` |
-| 20 | 3 | `test(engines): full engine suite` |
-| 21 | 4 | `feat(web): useLeads hook + page.tsx URL tabs + boundaries (error/loading/not-found)` |
-| 22 | 4 | `fix(web): optimistic rollback, res.ok checks, confirm-delete, re-audit, engine badge, fallback banner` |
-| 23 | 5 | `feat(product): deal record, OSM label, estimate relabel, compliance machinery, README` |
-| 24 | — | `chore: bump version 1.1.0, final checkpoint tag` |
+| #   | Phase | Commit                                                                                                                |
+| --- | ----- | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | 0     | `chore: remove dev.log artifact, broaden gitignore for logs and store sidecars`                                       |
+| 2   | 0     | `chore: add typecheck/lint/format/test scripts, loopback dev bind, zod + tooling deps`                                |
+| 3   | 0     | `chore: eslint flat config + prettier, one formatting pass`                                                           |
+| 4   | 0     | `ci: github actions workflow (typecheck, lint, format, test, build)`                                                  |
+| 5   | 0     | `test: vitest config + global setup`                                                                                  |
+| 6   | 1     | `feat(store): single-writer lock, atomic tmp+fsync+rename writes, corruption quarantine`                              |
+| 7   | 1     | `feat(store): updateDb transactional primitive; crypto-random uid`                                                    |
+| 8   | 1     | `chore(scripts): migrate-db validation/backup/normalization tool`                                                     |
+| 9   | 1     | `test(store): temp-dir harness + store suites`                                                                        |
+| 10  | 2     | `feat(validation): strict zod schemas for every route body`                                                           |
+| 11  | 2     | `feat(net): outbound-URL guard (assertPublicHttpUrl + safeFetchText) + tests`                                         |
+| 12  | 2     | `feat(auth): token/session auth middleware, login route + page, ratelimit`                                            |
+| 13  | 2     | `feat(services): lead/conversation transaction services`                                                              |
+| 14  | 2     | `feat(routes): all 9 routes on validation+services; relay closed; lost-lead guard; deal price validation`             |
+| 15  | 2     | `feat(security): security headers, health de-fingerprinting, env scaffolding, radar schema-compat patch`              |
+| 16  | 3     | `refactor(http): one UA + one timeout wrapper`                                                                        |
+| 17  | 3     | `refactor(ids): one id family`                                                                                        |
+| 18  | 3     | `refactor(engines): negotiator lock builder + gates; hunt escaper/dedupe/regexes; enrich promotion; outreach pricing` |
+| 19  | 3     | `refactor(types): scoreReason as string[] end-to-end + migration --reasons`                                           |
+| 20  | 3     | `test(engines): full engine suite`                                                                                    |
+| 21  | 4     | `feat(web): useLeads hook + page.tsx URL tabs + boundaries (error/loading/not-found)`                                 |
+| 22  | 4     | `fix(web): optimistic rollback, res.ok checks, confirm-delete, re-audit, engine badge, fallback banner`               |
+| 23  | 5     | `feat(product): deal record, OSM label, estimate relabel, compliance machinery, README`                               |
+| 24  | —     | `chore: bump version 1.1.0, final checkpoint tag`                                                                     |
 
 Commits 18 bundles the per-engine refactors for reviewability of the whole consolidation; split into the four commits of §5.10 if review bandwidth allows.
 
@@ -3969,14 +4140,14 @@ Commits 18 bundles the per-engine refactors for reviewability of the whole conso
 
 ## 9) Risk Register
 
-| Phase | What can break | How you'd notice | Rollback |
-|---|---|---|---|
-| 0 | ESLint 9 + `next/core-web-vitals` via FlatCompat misbehaves; formatting pass touches unrelated lines making future diffs noisy; deleting `dev.log` destroys forensic evidence | `npm run lint`/`build` fail in CI within minutes; `git diff --stat` of commit 3 is huge | Revert commit 3 (config) independently; **before** commit 1, copy `dev.log` out of the repo (e.g. to `C:\Users\AUSU\credit-burn-audit\`) so the LAN-IP evidence survives |
-| 1 | Windows rename edge cases (AV/indexer locks) surface as write failures; a bug in `withDbLock` could serialize forever (hung mutations); tests that `chdir` leak into each other on win32 | 429-style hangs on any mutation (curl with `--max-time`); store suite hangs in CI; `db.json.tmp-*` files accumulating in `data/` | The on-disk format is **unchanged** (pretty JSON, same schema) — `git revert` of commits 6–7 restores the old store with zero data migration; quarantine files remain readable; the tmp-file debris is inert and gitignored |
-| 2 | (a) Strict schemas reject real clients (the audited RadarPanel sends `{mode,niche,city,url,limit}` to every hunt — mitigated by the per-mode body compat patch, commit 15); (b) auth locks the operator out (token lost); (c) the Edge middleware bundle breaks dev HMR; (d) session cookie rejects on plain http; (e) rate limits annoy legitimate bulk work; (f) `GuardError` false positives on odd-but-public hosts (e.g. `.local` mDNS names a user genuinely means) | UI errors after login on specific actions (400s surface via Phase 4 banners / network tab); 401 loop after restart; HMR socket errors in console; hunt/enrich 400s on real sites | Feature-level reverts are clean because each concern is one commit: revert 12 kills auth (or set `LEADFORGE_ALLOW_UNAUTHENTICATED=1` short-term), revert 11 restores old fetch behavior, revert 14 restores old route semantics; the DB format changes in this phase are additive (`sendLog`, `doNotContact`) — old code ignores them |
-| 3 | Handle-regex/escaper changes alter extraction results (fewer socials found, different Overpass matching); `scoreReason` type switch breaks a stale client reading it as a string; `lockResult()` copy drift changes outreach/negotiation snapshots | Engine suite diffs (fixtures pin §7.5 regressions both ways); live hunt smoke returns different candidate counts; snapshot test failures | Revert commit 18 per-engine if a live regression appears (each engine file is independent); the `scoreReason` switch is one commit (19) with the migration script — reverting it requires re-running `node scripts/migrate-db.mjs` WITHOUT `--reasons` (the script never re-joins arrays; if reverting after migrating, restore from `data/backups/` which the script wrote) |
-| 4 | Optimistic rollback restores a stale snapshot if another mutation lands mid-flight (single user — improbable); URL-param state breaks muscle memory; hydration warnings if URL reads ever move before mount | Chat bubble flicker after failures; bookmarks behaving differently; React console warnings | Component-level `git revert` of commits 21–22; the hook is additive (page.tsx swap is one file) |
-| 5 | Footer/label changes break outreach snapshot tests; `List-Unsubscribe` header rejected by a picky SMTP provider; `optInAt` regex stamps on incidental "ok" replies | Test failures (deterministic); provider bounce logs; `optInAt` earlier than expected in db.json | Revert commit 23 (copy-only phase, no stored-format change beyond the optional `optInAt` field, which old code ignores); the footer is a template string — hotfixable without touching logic |
+| Phase | What can break                                                                                                                                                                                                                                                                                                                                                                                                                                                            | How you'd notice                                                                                                                                                                 | Rollback                                                                                                                                                                                                                                                                                                                                                                     |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | ESLint 9 + `next/core-web-vitals` via FlatCompat misbehaves; formatting pass touches unrelated lines making future diffs noisy; deleting `dev.log` destroys forensic evidence                                                                                                                                                                                                                                                                                             | `npm run lint`/`build` fail in CI within minutes; `git diff --stat` of commit 3 is huge                                                                                          | Revert commit 3 (config) independently; **before** commit 1, copy `dev.log` out of the repo (e.g. to `C:\Users\AUSU\credit-burn-audit\`) so the LAN-IP evidence survives                                                                                                                                                                                                     |
+| 1     | Windows rename edge cases (AV/indexer locks) surface as write failures; a bug in `withDbLock` could serialize forever (hung mutations); tests that `chdir` leak into each other on win32                                                                                                                                                                                                                                                                                  | 429-style hangs on any mutation (curl with `--max-time`); store suite hangs in CI; `db.json.tmp-*` files accumulating in `data/`                                                 | The on-disk format is **unchanged** (pretty JSON, same schema) — `git revert` of commits 6–7 restores the old store with zero data migration; quarantine files remain readable; the tmp-file debris is inert and gitignored                                                                                                                                                  |
+| 2     | (a) Strict schemas reject real clients (the audited RadarPanel sends `{mode,niche,city,url,limit}` to every hunt — mitigated by the per-mode body compat patch, commit 15); (b) auth locks the operator out (token lost); (c) the Edge middleware bundle breaks dev HMR; (d) session cookie rejects on plain http; (e) rate limits annoy legitimate bulk work; (f) `GuardError` false positives on odd-but-public hosts (e.g. `.local` mDNS names a user genuinely means) | UI errors after login on specific actions (400s surface via Phase 4 banners / network tab); 401 loop after restart; HMR socket errors in console; hunt/enrich 400s on real sites | Feature-level reverts are clean because each concern is one commit: revert 12 kills auth (or set `LEADFORGE_ALLOW_UNAUTHENTICATED=1` short-term), revert 11 restores old fetch behavior, revert 14 restores old route semantics; the DB format changes in this phase are additive (`sendLog`, `doNotContact`) — old code ignores them                                        |
+| 3     | Handle-regex/escaper changes alter extraction results (fewer socials found, different Overpass matching); `scoreReason` type switch breaks a stale client reading it as a string; `lockResult()` copy drift changes outreach/negotiation snapshots                                                                                                                                                                                                                        | Engine suite diffs (fixtures pin §7.5 regressions both ways); live hunt smoke returns different candidate counts; snapshot test failures                                         | Revert commit 18 per-engine if a live regression appears (each engine file is independent); the `scoreReason` switch is one commit (19) with the migration script — reverting it requires re-running `node scripts/migrate-db.mjs` WITHOUT `--reasons` (the script never re-joins arrays; if reverting after migrating, restore from `data/backups/` which the script wrote) |
+| 4     | Optimistic rollback restores a stale snapshot if another mutation lands mid-flight (single user — improbable); URL-param state breaks muscle memory; hydration warnings if URL reads ever move before mount                                                                                                                                                                                                                                                               | Chat bubble flicker after failures; bookmarks behaving differently; React console warnings                                                                                       | Component-level `git revert` of commits 21–22; the hook is additive (page.tsx swap is one file)                                                                                                                                                                                                                                                                              |
+| 5     | Footer/label changes break outreach snapshot tests; `List-Unsubscribe` header rejected by a picky SMTP provider; `optInAt` regex stamps on incidental "ok" replies                                                                                                                                                                                                                                                                                                        | Test failures (deterministic); provider bounce logs; `optInAt` earlier than expected in db.json                                                                                  | Revert commit 23 (copy-only phase, no stored-format change beyond the optional `optInAt` field, which old code ignores); the footer is a template string — hotfixable without touching logic                                                                                                                                                                                 |
 
 **Cross-cutting detection habit:** every phase's checkpoint includes `npm run build` (type-level breakage) and `npm test` (behavioral pinning); the store suite's raw-disk assertions (`readRawDb`) mean data-shape regressions fail in CI, not in production. The single most dangerous failure class — silent data loss — is structurally closed by Phase 1 (atomic rename + quarantine) and can no longer recur quietly even if later phases regress.
 
@@ -4047,7 +4218,9 @@ const rowsToDb = (rows: { data: string }[]): Db => ({
 });
 
 export async function readDb(): Promise<Db> {
-  const rows = conn().prepare("SELECT data FROM leads ORDER BY rowid DESC").all() as { data: string }[];
+  const rows = conn().prepare("SELECT data FROM leads ORDER BY rowid DESC").all() as {
+    data: string;
+  }[];
   return rowsToDb(rows);
 }
 
@@ -4055,7 +4228,9 @@ export async function writeDb(next: Db): Promise<void> {
   const c = conn();
   const tx = c.transaction((leads: Lead[]) => {
     c.prepare("DELETE FROM leads").run();
-    const ins = c.prepare("INSERT INTO leads (id, data, created_at, stage, score) VALUES (?, ?, ?, ?, ?)");
+    const ins = c.prepare(
+      "INSERT INTO leads (id, data, created_at, stage, score) VALUES (?, ?, ?, ?, ?)",
+    );
     for (const l of [...leads].reverse()) {
       ins.run(l.id, JSON.stringify(l), l.createdAt, l.stage, Math.round(l.score));
     }
@@ -4078,7 +4253,8 @@ export async function listLeads(): Promise<Lead[]> {
 }
 
 export async function getLead(id: string): Promise<Lead | undefined> {
-  const row = conn().prepare("SELECT data FROM leads WHERE id = ?").get(id) as { data: string } | undefined;
+  const row = conn().prepare("SELECT data FROM leads WHERE id = ?").get(id) as
+    { data: string } | undefined;
   return row ? (JSON.parse(row.data) as Lead) : undefined;
 }
 
@@ -4133,7 +4309,9 @@ const tx = sql.transaction((leads) => {
 tx(db.leads);
 
 console.log(`[migrate] imported ${db.leads.length} leads into ${SQLITE}`);
-console.log("[migrate] now replace src/lib/store.ts with src/lib/store-sqlite.ts (or re-export it),");
+console.log(
+  "[migrate] now replace src/lib/store.ts with src/lib/store-sqlite.ts (or re-export it),",
+);
 console.log("[migrate] restart, verify the UI, then archive db.json (data/backups/).");
 sql.close();
 ```
@@ -4142,4 +4320,4 @@ sql.close();
 
 ---
 
-*End of specification. This document quotes no secret values; all referenced environment variables are names only, and the shipped `.env.example` remains placeholder-only.*
+_End of specification. This document quotes no secret values; all referenced environment variables are names only, and the shipped `.env.example` remains placeholder-only._

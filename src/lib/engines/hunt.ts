@@ -23,7 +23,9 @@ export function extractContacts(html: string) {
   const emails = [...new Set((html.match(EMAIL_RE) ?? []).map((e) => e.toLowerCase()))].filter(
     (e) => !/\.(png|jpg|jpeg|gif|webp|svg|css|js)$/.test(e),
   );
-  const phones = [...new Set((html.match(PHONE_RE) ?? []).map(cleanPhone).filter(Boolean) as string[])];
+  const phones = [
+    ...new Set((html.match(PHONE_RE) ?? []).map(cleanPhone).filter(Boolean) as string[]),
+  ];
   const ig = html.match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i)?.[1];
   const fb = html.match(/facebook\.com\/([A-Za-z0-9_.-]{2,60})/i)?.[1];
   const wa = html.match(/wa\.me\/(\+?\d{8,15})/)?.[1];
@@ -51,7 +53,12 @@ interface OsmElement {
 const TAG_MAP: Record<string, string[]> = {
   dentist: ['"amenity"="dentist"', '"healthcare"="dentist"'],
   dental: ['"amenity"="dentist"', '"healthcare"="dentist"'],
-  clinic: ['"amenity"="clinic"', '"amenity"="doctors"', '"healthcare"="clinic"', '"healthcare"="doctor"'],
+  clinic: [
+    '"amenity"="clinic"',
+    '"amenity"="doctors"',
+    '"healthcare"="clinic"',
+    '"healthcare"="doctor"',
+  ],
   doctor: ['"amenity"="doctors"', '"amenity"="clinic"', '"healthcare"="doctor"'],
   hospital: ['"amenity"="hospital"'],
   pharmacy: ['"amenity"="pharmacy"'],
@@ -91,16 +98,17 @@ async function cityBbox(city: string): Promise<{ bbox: string; label: string }> 
   const places = (await res.json()) as NomPlace[];
   if (!places.length) throw new Error(`City "${city}" not found in the maps index`);
   const bb = places[0].boundingbox.map(Number); // s, n, w, e
-  return { bbox: `${bb[0]},${bb[2]},${bb[1]},${bb[3]}`, label: places[0].display_name.split(",").slice(-3).join(",").trim() };
+  return {
+    bbox: `${bb[0]},${bb[2]},${bb[1]},${bb[3]}`,
+    label: places[0].display_name.split(",").slice(-3).join(",").trim(),
+  };
 }
 
 export async function huntMaps(niche: string, city: string, limit: number): Promise<Candidate[]> {
   const { bbox } = await cityBbox(city);
   const key = niche.toLowerCase().trim();
   const tagFilters =
-    TAG_MAP[key] ??
-    Object.entries(TAG_MAP).find(([k]) => key.includes(k))?.[1] ??
-    [];
+    TAG_MAP[key] ?? Object.entries(TAG_MAP).find(([k]) => key.includes(k))?.[1] ?? [];
 
   const parts = [
     ...tagFilters.flatMap((t) => [`node[${t}](${bbox});`, `way[${t}](${bbox});`]),
@@ -135,9 +143,15 @@ export async function huntMaps(niche: string, city: string, limit: number): Prom
       name,
       category: t.amenity ?? t.shop ?? t.office ?? t.tourism ?? t.leisure ?? niche,
       city,
-      address: [t["addr:housenumber"], t["addr:street"], t["addr:suburb"], t["addr:city"]].filter(Boolean).join(" ") || undefined,
+      address:
+        [t["addr:housenumber"], t["addr:street"], t["addr:suburb"], t["addr:city"]]
+          .filter(Boolean)
+          .join(" ") || undefined,
       phone: t.phone ?? t["contact:phone"] ?? cleanPhone(t.contact ?? "") ?? undefined,
-      website: (t.website ?? t["contact:website"]) ? normalizeUrl(t.website ?? t["contact:website"]!) : undefined,
+      website:
+        (t.website ?? t["contact:website"])
+          ? normalizeUrl(t.website ?? t["contact:website"]!)
+          : undefined,
       email: t.email ?? t["contact:email"] ?? undefined,
       whatsapp: t["contact:whatsapp"] ?? undefined,
       instagram: t["contact:instagram"]?.split("/").pop(),
@@ -195,7 +209,10 @@ function parseDdg(html: string): DdgResult[] {
 
 export async function huntSearch(query: string, limit: number): Promise<Candidate[]> {
   let html = "";
-  for (const base of ["https://html.duckduckgo.com/html/?q=", "https://lite.duckduckgo.com/lite/?q="]) {
+  for (const base of [
+    "https://html.duckduckgo.com/html/?q=",
+    "https://lite.duckduckgo.com/lite/?q=",
+  ]) {
     try {
       const res = await fetchT(base + encodeURIComponent(query), 15000);
       if (res.ok) {
@@ -229,7 +246,9 @@ export async function huntCrawl(siteUrl: string): Promise<Candidate[]> {
   if (!res.ok) throw new Error(`Site returned ${res.status}`);
   const html = await res.text();
   const c = extractContacts(html);
-  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? hostOf(u)).trim().slice(0, 90);
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? hostOf(u))
+    .trim()
+    .slice(0, 90);
 
   // follow a contact page if the homepage gave us nothing
   let contacts = c;

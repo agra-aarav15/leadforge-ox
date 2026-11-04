@@ -43,7 +43,8 @@ export function computeScore(lead: Partial<Lead>): { score: number; reason: stri
     why.push("slow site (+8)");
   }
 
-  const svc = /dentist|salon|clinic|spa|gym|restaurant|cafe|lawyer|coaching|real ?estate|agency|studio|hotel|bakery/i;
+  const svc =
+    /dentist|salon|clinic|spa|gym|restaurant|cafe|lawyer|coaching|real ?estate|agency|studio|hotel|bakery/i;
   if (svc.test(lead.category ?? "") || svc.test(lead.name ?? "")) {
     s += 8;
     why.push("service business (+8)");

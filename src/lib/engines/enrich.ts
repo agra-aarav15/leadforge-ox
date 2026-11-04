@@ -9,7 +9,10 @@ export async function enrich(lead: Lead): Promise<Partial<Lead>> {
 
   let contacts = extractContacts("");
   try {
-    const res = await fetch(base, { signal: AbortSignal.timeout(12000), headers: { "user-agent": "Mozilla/5.0 LeadForge" } });
+    const res = await fetch(base, {
+      signal: AbortSignal.timeout(12000),
+      headers: { "user-agent": "Mozilla/5.0 LeadForge" },
+    });
     if (res.ok) contacts = extractContacts(await res.text());
   } catch {
     return {};
@@ -35,7 +38,9 @@ export async function enrich(lead: Lead): Promise<Partial<Lead>> {
     }
   }
 
-  const email = [...new Set(contacts.emails)].find((e) => !/^(noreply|no-reply|donotreply|support@wordpress)/.test(e));
+  const email = [...new Set(contacts.emails)].find(
+    (e) => !/^(noreply|no-reply|donotreply|support@wordpress)/.test(e),
+  );
   if (!lead.email && email) patch.email = email;
   if (!lead.phone && contacts.phones[0]) patch.phone = contacts.phones[0];
   if (!lead.whatsapp && contacts.whatsapp) patch.whatsapp = contacts.whatsapp.replace(/\D/g, "");

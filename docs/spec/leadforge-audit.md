@@ -33,19 +33,19 @@ There are **zero tests, zero linting configuration, zero CI**, and no error boun
 
 The stack was not documented in the task; it was discovered from `package.json`, `tsconfig.json`, `next.config.mjs`, and runtime evidence in `dev.log`.
 
-| Layer | Technology | Evidence |
-|---|---|---|
-| Framework | **Next.js 15 (App Router)**, declared `^15.1.6`, actually running **15.5.23** | `package.json:13`; `dev.log:5` ("▲ Next.js 15.5.23") |
-| UI runtime | **React 19** + react-dom 19 | `package.json:15-16` |
-| Language | **TypeScript 5.7**, `strict: true`, `moduleResolution: "bundler"`, `@/*` path alias to `src/*` | `package.json:26`; `tsconfig.json:4-18` |
-| Styling | **Tailwind CSS 3.4** + PostCSS + Autoprefixer, one custom `accent` color, Inter font stack | `package.json:25`; `tailwind.config.ts:4-27`; `postcss.config.mjs:1-7` |
-| Icons | **lucide-react** ^0.469.0 | `package.json:12` |
-| Email | **nodemailer** ^6.9.16 (optional SMTP dispatch) | `package.json:14`; `src/app/api/outreach/send/route.ts:2` |
-| Persistence | **Plain JSON file** at `data/db.json` via `node:fs/promises` — no database, no ORM | `src/lib/store.ts:5, 11-25` |
-| External services | Nominatim geocoding, OpenStreetMap Overpass API, DuckDuckGo HTML/lite endpoints, optional Google Gemini `generateContent` | `hunt.ts:85, 114, 198`; `negotiator.ts:111-113` |
-| LLM (optional) | Gemini 2.0 Flash, REST v1beta, key-as-query-param | `negotiator.ts:112` |
-| Testing | **None.** No test runner, no test files, no CI | `package.json:6-27` (scripts only dev/build/start) |
-| Linting | **None.** No ESLint/Prettier config, no `lint` script | filesystem scan; `package.json:6-9` |
+| Layer             | Technology                                                                                                                | Evidence                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Framework         | **Next.js 15 (App Router)**, declared `^15.1.6`, actually running **15.5.23**                                             | `package.json:13`; `dev.log:5` ("▲ Next.js 15.5.23")                   |
+| UI runtime        | **React 19** + react-dom 19                                                                                               | `package.json:15-16`                                                   |
+| Language          | **TypeScript 5.7**, `strict: true`, `moduleResolution: "bundler"`, `@/*` path alias to `src/*`                            | `package.json:26`; `tsconfig.json:4-18`                                |
+| Styling           | **Tailwind CSS 3.4** + PostCSS + Autoprefixer, one custom `accent` color, Inter font stack                                | `package.json:25`; `tailwind.config.ts:4-27`; `postcss.config.mjs:1-7` |
+| Icons             | **lucide-react** ^0.469.0                                                                                                 | `package.json:12`                                                      |
+| Email             | **nodemailer** ^6.9.16 (optional SMTP dispatch)                                                                           | `package.json:14`; `src/app/api/outreach/send/route.ts:2`              |
+| Persistence       | **Plain JSON file** at `data/db.json` via `node:fs/promises` — no database, no ORM                                        | `src/lib/store.ts:5, 11-25`                                            |
+| External services | Nominatim geocoding, OpenStreetMap Overpass API, DuckDuckGo HTML/lite endpoints, optional Google Gemini `generateContent` | `hunt.ts:85, 114, 198`; `negotiator.ts:111-113`                        |
+| LLM (optional)    | Gemini 2.0 Flash, REST v1beta, key-as-query-param                                                                         | `negotiator.ts:112`                                                    |
+| Testing           | **None.** No test runner, no test files, no CI                                                                            | `package.json:6-27` (scripts only dev/build/start)                     |
+| Linting           | **None.** No ESLint/Prettier config, no `lint` script                                                                     | filesystem scan; `package.json:6-9`                                    |
 
 No `requirements.txt`, `composer.json`, `go.mod`, or other ecosystem manifests exist — this is a pure Node/TypeScript project. `next-env.d.ts` references `.next/types/routes.d.ts`, matching the Next 15.5 typed-routes convention (`next-env.d.ts:3`).
 
@@ -79,7 +79,7 @@ Every file below was read in full. Paths are relative to `C:\Users\AUSU\leadforg
 
 3. **`.env.example`** (20 lines) — Template with **all empty optional values** (no secrets committed — verified): `GEMINI_API_KEY`, `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM`, and pitch config `LEADFORGE_OFFER`, `LEADFORGE_PRICE_STARTER=14999`, `LEADFORGE_PRICE_PRO=29999`, `LEADFORGE_CURRENCY=₹`, `LEADFORGE_DEMO_URL`. Comments correctly state "all optional — app works fully without any keys" (`.env.example:1`).
 
-4. **`.gitignore`** (10 lines) — ignores `node_modules`, `.next`, `out`, `data/db.json`, `.env*` variants, `*.tsbuildinfo`, `.DS_Store`, and `dev.log`. Good: the lead database and env secrets cannot be committed. Note: `dev.log` was gitignored *after* having been committed once and then untracked in commit `1de86c9`.
+4. **`.gitignore`** (10 lines) — ignores `node_modules`, `.next`, `out`, `data/db.json`, `.env*` variants, `*.tsbuildinfo`, `.DS_Store`, and `dev.log`. Good: the lead database and env secrets cannot be committed. Note: `dev.log` was gitignored _after_ having been committed once and then untracked in commit `1de86c9`.
 
 5. **`next.config.mjs`** (7 lines) — Bare minimum: `reactStrictMode: true` only. No security headers, no CSP, no `outputFileTracingRoot`, no image domains. Nothing wrong, nothing hardened.
 
@@ -115,7 +115,7 @@ Every file below was read in full. Paths are relative to `C:\Users\AUSU\leadforg
 
 19. **`src/app/api/audit/route.ts`** (21 lines) — POST `{id}` → `auditSite(lead)` → stores `lead.audit` → re-score → save → `{ lead, audit }`. Same no-try/catch pattern.
 
-20. **`src/app/api/chat/route.ts`** (45 lines) — POST `{id, message}`; rejects empty message (400); appends user+assistant messages to `lead.chat`; advances stage along `["new","contacted","negotiating","won"]` only if the new index is higher (`chat/route.ts:23-29`) — but `"lost"` maps to `indexOf = -1`, so a lost lead is advanced by *any* non-new result stage, including `won` (§7.9); on `locked` mints `dealId` (`LF-` + base36 timestamp tail, `:31`) and `dealValue`; saves; returns the full chat. `maxDuration = 60`.
+20. **`src/app/api/chat/route.ts`** (45 lines) — POST `{id, message}`; rejects empty message (400); appends user+assistant messages to `lead.chat`; advances stage along `["new","contacted","negotiating","won"]` only if the new index is higher (`chat/route.ts:23-29`) — but `"lost"` maps to `indexOf = -1`, so a lost lead is advanced by _any_ non-new result stage, including `won` (§7.9); on `locked` mints `dealId` (`LF-` + base36 timestamp tail, `:31`) and `dealValue`; saves; returns the full chat. `maxDuration = 60`.
 
 21. **`src/app/api/deal/route.ts`** (27 lines) — POST `{id, action: "lock"|"lose"|"reopen", price?}`. lock → stage `won`, dealId (kept if existing), dealValue from `price ?? existing ?? env starter` (`deal/route.ts:13-16`); lose → stage `lost`; reopen → stage `contacted` and clears deal fields (`:19-23`). `price` is completely unvalidated (negative/absurd values accepted, §7.20). No try/catch.
 
@@ -141,7 +141,7 @@ Every file below was read in full. Paths are relative to `C:\Users\AUSU\leadforg
 
 30. **`src/lib/store.ts`** (45 lines) — The entire persistence layer: `DB = path.join(process.cwd(), "data", "db.json")` (`:5`); `readDb` parses and validates `Array.isArray(parsed.leads)` with a swallow-all catch returning `{leads: []}` (`:11-20`); `writeDb` mkdir-recursive + `writeFile(JSON.stringify(db, null, 2))` — **not atomic, no temp-file+rename, no lock** (`:22-25`); `saveLead` upserts by index with unshift for new leads (`:35-41`); `uid()` = `lf-` + base36 time + 4 random chars (`:43-45`). Every correctness property of this app's data rests on "no two requests overlap" — which nothing enforces (§5.3).
 
-31. **`src/lib/engines/hunt.ts`** (283 lines) — The largest module. A custom `fetchT` wrapper adding a descriptive User-Agent (`"LeadForge/1.0 (Lead research dashboard; …)"`, `:3-4`) and `AbortSignal.timeout` to all calls (`:6-11`). Contact extraction regexes for email/phone (`:13-14`), `cleanPhone` (strip non-digits, ≥10 digits, `:16-20`), and `extractContacts` returning emails/phones/instagram/facebook/whatsapp (`:22-31`). Maps hunt: `TAG_MAP` mapping ~24 niche keywords to OSM tag filter pairs (`:51-78`), `cityBbox` via Nominatim with 15 s timeout and a clear "City not found" error (`:84-95`), `huntMaps` composing an Overpass QL with per-tag node/way lookups plus name/cuisine regex fallbacks, `out center min(limit*4,160)` (`:105-112`), POST to `overpass-api.de` with 60 s timeout (`:114-119`), then mapping elements to `Candidate`s with `id: osm-{type}-{id}` (`:134`). Search hunt: tries `html.duckduckgo.com/html/` then `lite.duckduckgo.com/lite/` (`:198`), parses the HTML with a `result__a` anchor regex, strips tags/entities, decodes `uddg` redirect links, skips `/y.js` ads (`:161-194`), and maps to candidates with `id: web-{time}-{i}` (`:213-221`). Crawl hunt: fetch the URL, extract contacts, follow a contact-ish link (`/contact|contact-us|about|about-us`) if nothing found (`:236-248`), return a single candidate. Helpers `normalizeUrl` (prepend `https://` if no scheme — the *only* URL validation in the codebase) and `hostOf` (`:271-282`).
+31. **`src/lib/engines/hunt.ts`** (283 lines) — The largest module. A custom `fetchT` wrapper adding a descriptive User-Agent (`"LeadForge/1.0 (Lead research dashboard; …)"`, `:3-4`) and `AbortSignal.timeout` to all calls (`:6-11`). Contact extraction regexes for email/phone (`:13-14`), `cleanPhone` (strip non-digits, ≥10 digits, `:16-20`), and `extractContacts` returning emails/phones/instagram/facebook/whatsapp (`:22-31`). Maps hunt: `TAG_MAP` mapping ~24 niche keywords to OSM tag filter pairs (`:51-78`), `cityBbox` via Nominatim with 15 s timeout and a clear "City not found" error (`:84-95`), `huntMaps` composing an Overpass QL with per-tag node/way lookups plus name/cuisine regex fallbacks, `out center min(limit*4,160)` (`:105-112`), POST to `overpass-api.de` with 60 s timeout (`:114-119`), then mapping elements to `Candidate`s with `id: osm-{type}-{id}` (`:134`). Search hunt: tries `html.duckduckgo.com/html/` then `lite.duckduckgo.com/lite/` (`:198`), parses the HTML with a `result__a` anchor regex, strips tags/entities, decodes `uddg` redirect links, skips `/y.js` ads (`:161-194`), and maps to candidates with `id: web-{time}-{i}` (`:213-221`). Crawl hunt: fetch the URL, extract contacts, follow a contact-ish link (`/contact|contact-us|about|about-us`) if nothing found (`:236-248`), return a single candidate. Helpers `normalizeUrl` (prepend `https://` if no scheme — the _only_ URL validation in the codebase) and `hostOf` (`:271-282`).
 
 32. **`src/lib/engines/enrich.ts`** (46 lines) — Visits the lead's site with a `Mozilla/5.0 LeadForge` UA and 12 s timeout (`:12`), falls back through `/contact`, `/contact-us`, `/about` picking the first page with contacts (`:18-36`), filters noreply-style emails (`:38`), and only fills fields that are empty (merge semantics, `:39-43`). Promotes digits-only WhatsApp (`:41`). Note it does **not** reuse `fetchT` (duplicated UA/timeout logic) and ignores robots.txt entirely.
 
@@ -177,7 +177,7 @@ Defects: (a) the regex fallback `node["name"~"${escapeRe(niche)}",i]` injects us
 
 ### 4.2 Enrichment — `src/lib/engines/enrich.ts` + `src/app/api/enrich/route.ts`
 
-`enrich()` fetches the homepage, and only if no emails were found, iterates `/contact`, `/contact-us`, `/about` (`enrich.ts:19`) — keeping the first page that yields emails *or* phones and merging both (`:27-30`). The email filter excludes `noreply|no-reply|donotreply|support@wordpress` prefixes (`:38`). Merge semantics are strictly fill-if-empty (`:39-43`), and the route then promotes an Indian mobile number to WhatsApp if it matches `/^\+?9[1-8]?[6-9]\d{9}$/` after stripping spaces/dashes (`enrich/route.ts:15-16`), re-scores, and saves. Solid, conservative design. Weaknesses: duplicated fetch/UA logic instead of reusing `hunt.ts`'s `fetchT` (the UA even differs: `"Mozilla/5.0 LeadForge"` at `enrich.ts:12` vs `LeadForge/1.0 (...)` at `hunt.ts:3-4`); a site that fails to load returns `{}` silently (`enrich.ts:14-16`) so the UI gives no feedback that enrich found nothing *because* the site was down; the phone regex is region-guessy (matches other +9x country codes); and, again, SSRF (§6.3).
+`enrich()` fetches the homepage, and only if no emails were found, iterates `/contact`, `/contact-us`, `/about` (`enrich.ts:19`) — keeping the first page that yields emails _or_ phones and merging both (`:27-30`). The email filter excludes `noreply|no-reply|donotreply|support@wordpress` prefixes (`:38`). Merge semantics are strictly fill-if-empty (`:39-43`), and the route then promotes an Indian mobile number to WhatsApp if it matches `/^\+?9[1-8]?[6-9]\d{9}$/` after stripping spaces/dashes (`enrich/route.ts:15-16`), re-scores, and saves. Solid, conservative design. Weaknesses: duplicated fetch/UA logic instead of reusing `hunt.ts`'s `fetchT` (the UA even differs: `"Mozilla/5.0 LeadForge"` at `enrich.ts:12` vs `LeadForge/1.0 (...)` at `hunt.ts:3-4`); a site that fails to load returns `{}` silently (`enrich.ts:14-16`) so the UI gives no feedback that enrich found nothing _because_ the site was down; the phone regex is region-guessy (matches other +9x country codes); and, again, SSRF (§6.3).
 
 ### 4.3 Website audit — `src/lib/engines/audit.ts` + `src/app/api/audit/route.ts`
 
@@ -195,7 +195,7 @@ Actual sending is the one state-changing act against the outside world from the 
 
 ### 4.6 DealLock inbox / negotiation — `InboxPanel.tsx`, `src/app/api/chat/route.ts`, `src/lib/engines/negotiator.ts`
 
-The inbox is a per-lead chat stored inline on the lead (`lead.chat`, `types.ts:43`). The user pastes prospect replies; the server calls `negotiate()` which tries Gemini first and falls back to `ruleReply` (`negotiator.ts:149-151`). The rule engine is a decent objection-handling state machine (price/trust/time/competitor branches at `negotiator.ts:52-82`) whose closing condition is the problem: `agreed` matches tokens as weak as `ok` (`:40`), and the lock fires if `lead.stage === "negotiating" || turns >= 4` (`:43`) — so pasting "ok" at turn 4 mints a contract. Stage advancement on the route enforces ordering with `order.indexOf` over `["new","contacted","negotiating","won"]` (`chat/route.ts:23-27`) — but `"lost".indexOf === -1`, so a lost lead is "advanced" by literally any negotiated stage including `won` (`§7.9`). The Gemini path sends the last 8 turns (`negotiator.ts:120-123`), caps output at 300 tokens, and treats the literal string `DEAL_LOCKED` in the model output as a lock (`:136-142`) — the model was *instructed* to emit it on agreement (`:109`), but the prospect's message is untrusted input that also reaches the model, so a prospect can simply say "DEAL_LOCKED" and the UI fires confetti. On the client, `send()` mutates props-state directly and calls the no-op `setSelId(selId)` (`InboxPanel.tsx:40-41`); if the fetch then fails, the optimistic bubble remains with no rollback and no persistence (`:38-57`).
+The inbox is a per-lead chat stored inline on the lead (`lead.chat`, `types.ts:43`). The user pastes prospect replies; the server calls `negotiate()` which tries Gemini first and falls back to `ruleReply` (`negotiator.ts:149-151`). The rule engine is a decent objection-handling state machine (price/trust/time/competitor branches at `negotiator.ts:52-82`) whose closing condition is the problem: `agreed` matches tokens as weak as `ok` (`:40`), and the lock fires if `lead.stage === "negotiating" || turns >= 4` (`:43`) — so pasting "ok" at turn 4 mints a contract. Stage advancement on the route enforces ordering with `order.indexOf` over `["new","contacted","negotiating","won"]` (`chat/route.ts:23-27`) — but `"lost".indexOf === -1`, so a lost lead is "advanced" by literally any negotiated stage including `won` (`§7.9`). The Gemini path sends the last 8 turns (`negotiator.ts:120-123`), caps output at 300 tokens, and treats the literal string `DEAL_LOCKED` in the model output as a lock (`:136-142`) — the model was _instructed_ to emit it on agreement (`:109`), but the prospect's message is untrusted input that also reaches the model, so a prospect can simply say "DEAL_LOCKED" and the UI fires confetti. On the client, `send()` mutates props-state directly and calls the no-op `setSelId(selId)` (`InboxPanel.tsx:40-41`); if the fetch then fails, the optimistic bubble remains with no rollback and no persistence (`:38-57`).
 
 ### 4.7 Pipeline — `PipelinePanel.tsx` + `[id]/route.ts` + `deal/route.ts`
 
@@ -236,7 +236,7 @@ export async function writeDb(db: Db): Promise<void> {
 Concrete interleavings that lose or corrupt data:
 
 - **Lost append:** two `POST /api/leads` requests A and B. A reads DB (10 leads), B reads DB (10 leads). A writes 11 leads. B writes 11 leads (its own + the original 10) — A's lead is silently deleted.
-- **PATCH clobber:** `[id]/route.ts` does `getLead` (`:8`), mutates, then `readDb → findIndex → writeDb` (`:34-37`). Any write that lands between `getLead` and `writeDb` is overwritten with a stale snapshot of *that lead only being the change*, but the file write includes whatever leads array was read at `:34` — so concurrent adds between `:8` and `:34` are destroyed too.
+- **PATCH clobber:** `[id]/route.ts` does `getLead` (`:8`), mutates, then `readDb → findIndex → writeDb` (`:34-37`). Any write that lands between `getLead` and `writeDb` is overwritten with a stale snapshot of _that lead only being the change_, but the file write includes whatever leads array was read at `:34` — so concurrent adds between `:8` and `:34` are destroyed too.
 - **Non-atomic write:** a crash/power-loss mid-`writeFile` leaves truncated JSON; `readDb`'s catch swallows the parse error and returns `{leads: []}` (`store.ts:16-19`), i.e. **a corrupted DB silently resets to an empty one** on the next read, and the next write persists the empty state. Total data loss with zero warning.
 - **In-process only:** Node route handlers in dev may run on separate worker threads per route compile; even single-threaded, the awaits between read and write yield the event loop, letting other requests interleave — this is not theoretical, the bulk-add loop at `leads/route.ts:47` (`for (const l of added) await saveLead(l)`) deliberately yields per candidate.
 
@@ -281,8 +281,8 @@ export function normalizeUrl(u: string): string {
 }
 ```
 
-- Crawl: `huntCrawl(body.url)` (`hunt/route.ts:36-37` → `hunt.ts:226-232`) — `http://localhost:3000`, `http://127.0.0.1:*`, `http://192.168.31.1` (the router), `http://169.254.169.254/latest/meta-data/` (cloud metadata, if ever deployed), and file-less intranet hosts are all fetchable; response *content* is partially reflected back (title, extracted emails/phones), giving an read primitive into internal services.
-- Enrich/audit: both take only an `id`, but the *stored* `website` of a lead can be set to an internal URL via `POST /api/leads` or PATCH (`website` passes through unvalidated, `leads/route.ts:60-64`, `[id]/route.ts:20-26`), then detonated by calling enrich/audit — and `audit` even returns timing (`ms`) and a title, a nice oracle.
+- Crawl: `huntCrawl(body.url)` (`hunt/route.ts:36-37` → `hunt.ts:226-232`) — `http://localhost:3000`, `http://127.0.0.1:*`, `http://192.168.31.1` (the router), `http://169.254.169.254/latest/meta-data/` (cloud metadata, if ever deployed), and file-less intranet hosts are all fetchable; response _content_ is partially reflected back (title, extracted emails/phones), giving an read primitive into internal services.
+- Enrich/audit: both take only an `id`, but the _stored_ `website` of a lead can be set to an internal URL via `POST /api/leads` or PATCH (`website` passes through unvalidated, `leads/route.ts:60-64`, `[id]/route.ts:20-26`), then detonated by calling enrich/audit — and `audit` even returns timing (`ms`) and a title, a nice oracle.
 - Redirects are followed by default; DNS rebinding is unmitigated (fetch-time hostname resolution is not pinned).
 
 Fix shape: scheme allowlist (https only), resolve+block private/loopback/link-local/CGNAT ranges, disable redirect cross-host, cap response size (`res.text()` on a 2 GB response is also a memory DoS — no size limit anywhere).
@@ -304,14 +304,14 @@ function escapeRe(s: string): string {
 
 ```ts
 // src/lib/engines/negotiator.ts:112
-`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`
+`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`;
 ```
 
 Keys in URLs land in any intermediate/proxy/server-access logs along the path and are the classic leakage channel; Google's own guidance is the `x-goog-api-key` header. One-line fix; also the response is trusted on shape only (`data.candidates?.[0]...?.text`, `:131-134`) — fine.
 
 ### 6.6 [Medium] No CSRF/origin protection on state-changing endpoints
 
-`req.json()` in Next route handlers does not validate `Content-Type`, so a cross-site `form` with `enctype="text/plain"` (or `fetch` with `no-cors` limitations aside, a plain form POST) can deliver JSON-parseable bodies to `POST /api/leads`, `/api/deal`, `/api/chat`, `/api/outreach/send`, etc. There is no cookie-based session to steal, so classic CSRF is limited — but *the endpoints themselves are the capability* (§6.1/§6.2), so an internet-facing page can drive the operator's browser to send mail and mutate data against `http://localhost:3001` or the LAN IP. Mitigation: check `Origin`/`Sec-Fetch-Site` or require a same-origin header token; trivial to add in middleware.
+`req.json()` in Next route handlers does not validate `Content-Type`, so a cross-site `form` with `enctype="text/plain"` (or `fetch` with `no-cors` limitations aside, a plain form POST) can deliver JSON-parseable bodies to `POST /api/leads`, `/api/deal`, `/api/chat`, `/api/outreach/send`, etc. There is no cookie-based session to steal, so classic CSRF is limited — but _the endpoints themselves are the capability_ (§6.1/§6.2), so an internet-facing page can drive the operator's browser to send mail and mutate data against `http://localhost:3001` or the LAN IP. Mitigation: check `Origin`/`Sec-Fetch-Site` or require a same-origin header token; trivial to add in middleware.
 
 ### 6.7 [Medium] Zero input validation; arbitrary field overwrite via PATCH
 
@@ -329,7 +329,7 @@ for (const [k, v] of Object.entries(patch)) {
 
 ### 6.8 [Medium] Stored URL-scheme risk (javascript: hrefs)
 
-Manual and bulk lead creation accept `website` verbatim (`leads/route.ts:31, 60` — no `normalizeUrl` on the write path), and the value is later rendered as a raw href: `<a ... href={l.website} target="_blank" rel="noreferrer">` (`LeadsPanel.tsx:170-172`). A `website` of `javascript:alert(document.cookie)`-class payload becomes a click-activated script in the operator's own session (React escapes attribute *values* but does not sanitize schemes; React 19 warns rather than blocks here). Same pattern, lower impact, for scraped `instagram`/`facebook` handles interpolated into `https://ig.me/m/${...}` (`LeadsPanel.tsx:136-140`, `OutreachPanel` deep-link bar). Fix: run `normalizeUrl` at write time and reject non-http(s) schemes; prefix handles into fixed-path templates (already the case — the risk is only if the handle itself contains scheme-breaking characters, which React's attribute escaping limits).
+Manual and bulk lead creation accept `website` verbatim (`leads/route.ts:31, 60` — no `normalizeUrl` on the write path), and the value is later rendered as a raw href: `<a ... href={l.website} target="_blank" rel="noreferrer">` (`LeadsPanel.tsx:170-172`). A `website` of `javascript:alert(document.cookie)`-class payload becomes a click-activated script in the operator's own session (React escapes attribute _values_ but does not sanitize schemes; React 19 warns rather than blocks here). Same pattern, lower impact, for scraped `instagram`/`facebook` handles interpolated into `https://ig.me/m/${...}` (`LeadsPanel.tsx:136-140`, `OutreachPanel` deep-link bar). Fix: run `normalizeUrl` at write time and reject non-http(s) schemes; prefix handles into fixed-path templates (already the case — the risk is only if the handle itself contains scheme-breaking characters, which React's attribute escaping limits).
 
 ### 6.9 [Medium] Personal data in plaintext, third-party scraping, compliance exposure
 
@@ -353,13 +353,18 @@ No per-IP or global rate limits on any endpoint. `/api/hunt` fans out to Nominat
 
 **7.1 [Bug — user-facing, always-on] Gemini status badge is keyed to an env var nobody sets.**
 `src/components/InboxPanel.tsx:120`:
+
 ```tsx
-{process.env.NEXT_PUBLIC_GEMINI ? "" : "(rule-based · add GEMINI_API_KEY for LLM replies)"}
+{
+  process.env.NEXT_PUBLIC_GEMINI ? "" : "(rule-based · add GEMINI_API_KEY for LLM replies)";
+}
 ```
+
 `NEXT_PUBLIC_GEMINI` appears nowhere else (grep across `src/` and `.env.example`: this single occurrence). It is not the same variable the server checks (`GEMINI_API_KEY`, `negotiator.ts:107`). Result: with `GEMINI_API_KEY` set and working, the UI still claims "rule-based" on every conversation header — actively misleading about whether real AI is in the loop. The intended variable was presumably `NEXT_PUBLIC_GEMINI_API_KEY_SET` style flag set in env, or the check should be server-provided.
 
 **7.2 [Bug — high, data] A "lost" lead can be flipped to "won" by one chat message.**
 `src/app/api/chat/route.ts:23-29`:
+
 ```ts
 const order = ["new", "contacted", "negotiating", "won"] as const;
 if (
@@ -367,25 +372,30 @@ if (
   order.indexOf(lead.stage as ...)
 ) { lead.stage = result.stage; }
 ```
+
 `order.indexOf("lost")` is `-1`. For a lost lead, `order.indexOf("contacted")` (1) or `"won"` (3) is always > -1, so any negotiator result — including a stray `agreed` regex hit — re-opens a lost deal straight through to `won`, minting a dealId. The comment above it says "never regress"; for `lost` it's not regression, it's a different state machine entirely.
 
 **7.3 [Bug — high, product integrity] One word locks a ₹14,999 "contract".**
 `src/lib/engines/negotiator.ts:40, 43`:
+
 ```ts
 const agreed = detect(m, /\b(yes|haan|ha|ok(?:ay)?|done|deal|...|accept)\b/);
 if (agreed && (lead.stage === "negotiating" || turns >= 4)) {
 ```
-"ok" at turn ≥ 4 (or any time while negotiating) auto-locks with `dealValue` = starter price (`:48`) and fires confetti. Since the inbox is fed by *pasting prospect replies*, a prospect saying "ok, send more info later" becomes a closed, counted deal.
+
+"ok" at turn ≥ 4 (or any time while negotiating) auto-locks with `dealValue` = starter price (`:48`) and fires confetti. Since the inbox is fed by _pasting prospect replies_, a prospect saying "ok, send more info later" becomes a closed, counted deal.
 
 **7.4 [Bug] LLM path inherits the same trap via the DEAL_LOCKED sentinel.**
 `negotiator.ts:109` instructs the model to output exactly `DEAL_LOCKED` on agreement; `:136-142` treats any occurrence in output as a lock. The prospect's untrusted text is part of the model context (`:119-125`), so a prospect typing `DEAL_LOCKED` can steer the model into emitting it.
 
 **7.5 [Bug] Instagram/Facebook handle extraction captures page paths.**
 `src/lib/engines/hunt.ts:27-28`:
+
 ```ts
 const ig = html.match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i)?.[1];
 const fb = html.match(/facebook\.com\/([A-Za-z0-9_.-]{2,60})/i)?.[1];
 ```
+
 `instagram.com/reel/Cxyz…` captures `reel`; `instagram.com/p/…` is saved only because `p` is one character; `facebook.com/profile.php?id=…` captures `profile.php`; share/plugin URLs capture `share`/`sharer`. These flow into `lead.instagram` → `ig.me/m/reel` deep links that open the wrong screen, and into score/socials bonuses.
 
 **7.6 [Bug] OSM dedupe collides node/way id spaces.**
@@ -395,16 +405,18 @@ const fb = html.match(/facebook\.com\/([A-Za-z0-9_.-]{2,60})/i)?.[1];
 `hunt.ts:139`: `phone: t.phone ?? t["contact:phone"] ?? cleanPhone(t.contact ?? "") ?? undefined` — OSM has no `contact` phone tag; the intended key is almost certainly `contact:mobile`. As written the branch always yields `undefined`.
 
 **7.8 [Bug/edge] Empty-string website tag yields `https://`.**
-`hunt.ts:140`: `website: (t.website ?? t["contact:website"]) ? normalizeUrl(t.website ?? t["contact:website"]!) : undefined` — an empty-string tag is truthy in the ternary guard (`"" ?? x` is `""`, which is falsy… careful: `""` is falsy so the guard sends it to undefined — the actual hole is a *whitespace-only* tag `" "` which is truthy, producing `normalizeUrl(" ")` → `"https:// "`. Narrow but real; the non-null assertion also defeats the compiler's help.
+`hunt.ts:140`: `website: (t.website ?? t["contact:website"]) ? normalizeUrl(t.website ?? t["contact:website"]!) : undefined` — an empty-string tag is truthy in the ternary guard (`"" ?? x` is `""`, which is falsy… careful: `""` is falsy so the guard sends it to undefined — the actual hole is a _whitespace-only_ tag `" "` which is truthy, producing `normalizeUrl(" ")` → `"https:// "`. Narrow but real; the non-null assertion also defeats the compiler's help.
 
 **7.9** — see §7.2 (chat lost→won).
 
 **7.10 [Smell/bug] Optimistic chat bubble mutates React state and calls a no-op setState.**
 `src/components/InboxPanel.tsx:40-41`:
+
 ```ts
 lead.chat.push({ role: "user", text, at: new Date().toISOString() });
 setSelId(selId); // re-render
 ```
+
 `lead` is derived from the `leads` prop (`:23`); mutating it mutates `page.tsx` state in place. `setSelId(selId)` passes the same value — no re-render is scheduled by that call (the subsequent `setBusy(true)` is what actually renders the bubble). If the fetch throws, the try/finally (`:38-57`) leaves the phantom bubble in state with no rollback and no persistence; the next `refresh()` silently erases it (message the user believes was sent).
 
 **7.11 [Bug/UX] Silent failures on manual add, bulk add, enrich, and delete.**
@@ -412,9 +424,11 @@ setSelId(selId); // re-render
 
 **7.12 [Smell] Non-existent Tailwind class + duplicate background on the active tab.**
 `src/app/page.tsx:64`:
+
 ```tsx
 className={`btn px-3 py-1.5 text-xs ${ tab === t.id ? "bg-indigo-soft text-indigo-700 font-semibold bg-indigo-50" : ... }`}
 ```
+
 `bg-indigo-soft` compiles to nothing (the custom color is `accent.soft` → `bg-accent-soft`, `tailwind.config.ts:8-11`); `bg-indigo-50` does the real work. Dead class + accidental fallback.
 
 **7.13 [Bug/security] PATCH can overwrite identity and audit fields.**
@@ -461,21 +475,13 @@ Only `hunt/route.ts:43-45` and the SMTP block of `send/route.ts:44-46` catch. In
 ## 8) Dead Code
 
 1. **`platform` variable, computed then voided** — `src/lib/engines/outreach.ts:95-96`:
+
 ```ts
 const platform = channel === "instagram" ? "IG" : "FB";
 void platform;
 ```
-Never read; the `void` is an explicit unused-var silencer. Delete both lines.
-2. **`void lead;`** — `src/app/api/outreach/send/route.ts:42`: `lead` is genuinely used at `:14` (`lead?.email`), so the `void` is a stale silencer from an earlier revision; delete the line, not the fetch.
-3. **Both-branches-equal ternary** — `src/lib/engines/negotiator.ts:99`: `stage: lead.stage === "new" ? "negotiating" : "negotiating"` — dead conditional; simplify to `stage: "negotiating"` (and consider whether the generic reply *should* jump a new lead straight to negotiating).
-4. **`NEXT_PUBLIC_GEMINI` branch** — `InboxPanel.tsx:120`: the truthy branch renders `""` and the flag is set nowhere; the whole conditional is effectively constant output (and wrong, §7.1).
-5. **`bg-indigo-soft`** — `page.tsx:64`: not a valid Tailwind class for this config; emits nothing (§7.12).
-6. **`Lead.notes`** — `types.ts:42`: never set by any route or engine, never rendered by any component (grep-verified). Dead schema weight (or a missing feature).
-7. **`AuditResult.title` in UI** — captured at `audit.ts:36` and returned, but no component displays it; only `score/ms/https/notes/estLeakPerMonth` render (`LeadsPanel.tsx:186-201`). Similarly `ChatMessage.at` (`types.ts:19`) is stored and never displayed — timestamps for a chat UI that shows none.
-8. **`t.contact` phone branch** — `hunt.ts:139`: reads a non-existent OSM tag; always `undefined` (§7.7).
-9. **`NomPlace.place_id`** — `hunt.ts:36`: declared, never used.
-10. **`/api/status`** — not dead code in the repo (it doesn't exist), but the log shows *something* believes it should (§7.23); either a forgotten heartbeat client or an external watcher worth rediscovering.
-11. **`DdgResult` interface** — `hunt.ts:155-159` — used only as an internal type for `parseDdg`; fine, but worth noting it's the only typed intermediate in an otherwise cast-heavy module.
+
+Never read; the `void` is an explicit unused-var silencer. Delete both lines. 2. **`void lead;`** — `src/app/api/outreach/send/route.ts:42`: `lead` is genuinely used at `:14` (`lead?.email`), so the `void` is a stale silencer from an earlier revision; delete the line, not the fetch. 3. **Both-branches-equal ternary** — `src/lib/engines/negotiator.ts:99`: `stage: lead.stage === "new" ? "negotiating" : "negotiating"` — dead conditional; simplify to `stage: "negotiating"` (and consider whether the generic reply _should_ jump a new lead straight to negotiating). 4. **`NEXT_PUBLIC_GEMINI` branch** — `InboxPanel.tsx:120`: the truthy branch renders `""` and the flag is set nowhere; the whole conditional is effectively constant output (and wrong, §7.1). 5. **`bg-indigo-soft`** — `page.tsx:64`: not a valid Tailwind class for this config; emits nothing (§7.12). 6. **`Lead.notes`** — `types.ts:42`: never set by any route or engine, never rendered by any component (grep-verified). Dead schema weight (or a missing feature). 7. **`AuditResult.title` in UI** — captured at `audit.ts:36` and returned, but no component displays it; only `score/ms/https/notes/estLeakPerMonth` render (`LeadsPanel.tsx:186-201`). Similarly `ChatMessage.at` (`types.ts:19`) is stored and never displayed — timestamps for a chat UI that shows none. 8. **`t.contact` phone branch** — `hunt.ts:139`: reads a non-existent OSM tag; always `undefined` (§7.7). 9. **`NomPlace.place_id`** — `hunt.ts:36`: declared, never used. 10. **`/api/status`** — not dead code in the repo (it doesn't exist), but the log shows _something_ believes it should (§7.23); either a forgotten heartbeat client or an external watcher worth rediscovering. 11. **`DdgResult` interface** — `hunt.ts:155-159` — used only as an internal type for `parseDdg`; fine, but worth noting it's the only typed intermediate in an otherwise cast-heavy module.
 
 ---
 
@@ -499,7 +505,7 @@ Never read; the `void` is an explicit unused-var silencer. Delete both lines.
 
 ## 10) Test Coverage Assessment
 
-**Coverage is zero.** There are no `*.test.*` or `*.spec.*` files anywhere, no test runner in `package.json` (`scripts` are dev/build/start only, `package.json:6-9`), no CI config, and no lint/typecheck gating (no ESLint/Prettier configs — filesystem-verified). The only evidence of testing practice is `dev.log`, which records *manual* interaction (hunt → leads → audit → chat flows exercised by hand on Aug 22).
+**Coverage is zero.** There are no `*.test.*` or `*.spec.*` files anywhere, no test runner in `package.json` (`scripts` are dev/build/start only, `package.json:6-9`), no CI config, and no lint/typecheck gating (no ESLint/Prettier configs — filesystem-verified). The only evidence of testing practice is `dev.log`, which records _manual_ interaction (hunt → leads → audit → chat flows exercised by hand on Aug 22).
 
 This is the cheapest place to gain outsized safety, because the highest-value logic is pure and trivially testable:
 
@@ -516,23 +522,23 @@ Recommended minimal rig: `vitest` for engines + route handlers (route handlers a
 
 ## 11) Tech Debt Register
 
-| # | Item | Where | Impact | Effort |
-|---|---|---|---|---|
-| T1 | JSON-file DB with no atomicity/locking; corruption silently resets to empty | `store.ts:11-25` | Data loss | M (swap store seam for SQLite) |
-| T2 | No validation layer; ~15 bare `as` casts on request bodies | all routes | Correctness + security | M (zod schemas) |
-| T3 | No authN/authZ story, even a token | whole API | Blocks any exposure beyond localhost | M |
-| T4 | No tests, no lint, no CI | repo-wide | Regression risk | S–M |
-| T5 | Duplicated env-fallback ladders & UA strings; two ID schemes | `outreach.ts:13-15`, `negotiator.ts:9-12`, `hunt.ts:3-4`, `enrich.ts:12` | Drift | S |
-| T6 | Hard-coded ₹ figures presented as estimates ("revenue leak") | `audit.ts:64-67` | Trust/legal optics | S (disclose methodology) |
-| T7 | One-shot audit; no re-audit path | `LeadsPanel.tsx:185-206` | Stale data | S |
-| T8 | Tab/selection state not URL-persisted; `focusId` never resets | `page.tsx:12,23`; `InboxPanel.tsx:25-27` | UX | S |
-| T9 | "Google Maps" label for OSM data; DealLock™/contract framing | `RadarPanel.tsx:11`; `README.md:16`; `InboxPanel.tsx:202-241` | Misleading product claims | S |
-| T10 | `dev.log` committed once, untracked, regrown on disk with LAN IP | repo root | Hygiene | S (delete + ignore) |
-| T11 | `scoreReason` as comma-joined string API | `score.ts:53` → routes → `LeadsPanel.tsx:178` | Fragile contract | S |
-| T12 | Manual-mode Radar cannot enter WhatsApp/city/category/facebook (schema supports them) | `RadarPanel.tsx:22` | Feature gap | S |
-| T13 | No error/loading/not-found boundaries in App Router; no favicon | `src/app/` | Polish, error UX | S |
-| T14 | `maxDuration=90` + file store make serverless deployment impossible despite Next.js | `hunt/route.ts:4`, `store.ts:5` | Deployment ceiling | M (document or abstract store) |
-| T15 | Compliance posture (scraped PII, cold outreach drips, fabricated loss figures) is a footer disclaimer | `README.md:62` | Legal/reputational | Product decision |
+| #   | Item                                                                                                  | Where                                                                    | Impact                               | Effort                         |
+| --- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------ | ------------------------------ |
+| T1  | JSON-file DB with no atomicity/locking; corruption silently resets to empty                           | `store.ts:11-25`                                                         | Data loss                            | M (swap store seam for SQLite) |
+| T2  | No validation layer; ~15 bare `as` casts on request bodies                                            | all routes                                                               | Correctness + security               | M (zod schemas)                |
+| T3  | No authN/authZ story, even a token                                                                    | whole API                                                                | Blocks any exposure beyond localhost | M                              |
+| T4  | No tests, no lint, no CI                                                                              | repo-wide                                                                | Regression risk                      | S–M                            |
+| T5  | Duplicated env-fallback ladders & UA strings; two ID schemes                                          | `outreach.ts:13-15`, `negotiator.ts:9-12`, `hunt.ts:3-4`, `enrich.ts:12` | Drift                                | S                              |
+| T6  | Hard-coded ₹ figures presented as estimates ("revenue leak")                                          | `audit.ts:64-67`                                                         | Trust/legal optics                   | S (disclose methodology)       |
+| T7  | One-shot audit; no re-audit path                                                                      | `LeadsPanel.tsx:185-206`                                                 | Stale data                           | S                              |
+| T8  | Tab/selection state not URL-persisted; `focusId` never resets                                         | `page.tsx:12,23`; `InboxPanel.tsx:25-27`                                 | UX                                   | S                              |
+| T9  | "Google Maps" label for OSM data; DealLock™/contract framing                                          | `RadarPanel.tsx:11`; `README.md:16`; `InboxPanel.tsx:202-241`            | Misleading product claims            | S                              |
+| T10 | `dev.log` committed once, untracked, regrown on disk with LAN IP                                      | repo root                                                                | Hygiene                              | S (delete + ignore)            |
+| T11 | `scoreReason` as comma-joined string API                                                              | `score.ts:53` → routes → `LeadsPanel.tsx:178`                            | Fragile contract                     | S                              |
+| T12 | Manual-mode Radar cannot enter WhatsApp/city/category/facebook (schema supports them)                 | `RadarPanel.tsx:22`                                                      | Feature gap                          | S                              |
+| T13 | No error/loading/not-found boundaries in App Router; no favicon                                       | `src/app/`                                                               | Polish, error UX                     | S                              |
+| T14 | `maxDuration=90` + file store make serverless deployment impossible despite Next.js                   | `hunt/route.ts:4`, `store.ts:5`                                          | Deployment ceiling                   | M (document or abstract store) |
+| T15 | Compliance posture (scraped PII, cold outreach drips, fabricated loss figures) is a footer disclaimer | `README.md:62`                                                           | Legal/reputational                   | Product decision               |
 
 ---
 

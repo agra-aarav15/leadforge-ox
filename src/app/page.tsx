@@ -51,7 +51,9 @@ export default function Home() {
               <p className="text-[15px] font-bold leading-none tracking-tight">
                 Lead<span className="text-indigo-600">Forge</span>
               </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">Hunt · Reach · Close</p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-widest text-slate-400">
+                Hunt · Reach · Close
+              </p>
             </div>
           </div>
 
@@ -61,20 +63,22 @@ export default function Home() {
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 className={`btn px-3 py-1.5 text-xs ${
-                  tab === t.id ? "bg-indigo-soft text-indigo-700 font-semibold bg-indigo-50" : "text-slate-500 hover:bg-slate-50"
+                  tab === t.id
+                    ? "bg-indigo-soft text-indigo-700 font-semibold bg-indigo-50"
+                    : "text-slate-500 hover:bg-slate-50"
                 }`}
               >
                 {t.icon} {t.label}
                 {t.id === "leads" && leads.length > 0 && (
-                  <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">{leads.length}</span>
+                  <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">
+                    {leads.length}
+                  </span>
                 )}
               </button>
             ))}
           </nav>
 
-          <p className="ml-auto hidden text-[11px] text-slate-300 md:block">
-            Aarav × ox-alpha
-          </p>
+          <p className="ml-auto hidden text-[11px] text-slate-300 md:block">Aarav × ox-alpha</p>
         </div>
       </header>
 

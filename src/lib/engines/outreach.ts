@@ -15,16 +15,19 @@ const starter = () => process.env.LEADFORGE_PRICE_STARTER || "14,999";
 const demo = () => process.env.LEADFORGE_DEMO_URL || "https://demo.example.com";
 
 function gapLine(l: Lead): string {
-  if (!l.website) return `right now customers searching "${l.category ?? l.name}" online can't find you at all`;
+  if (!l.website)
+    return `right now customers searching "${l.category ?? l.name}" online can't find you at all`;
   if (l.audit && !l.audit.ok) return "your website isn't loading for visitors right now";
   if (l.audit && l.audit.ms > 3000)
     return `your site takes ${(l.audit.ms / 1000).toFixed(1)}s to load on mobile — most visitors leave before it opens`;
-  if (l.audit && !l.audit.hasViewport) return "your website isn't built for mobile screens where most of your customers are";
+  if (l.audit && !l.audit.hasViewport)
+    return "your website isn't built for mobile screens where most of your customers are";
   return `your ${l.audit ? `${l.audit.score}/100` : ""} site is leaving bookings on the table`;
 }
 
 function leakLine(l: Lead): string {
-  if (l.audit?.estLeakPerMonth) return `that's roughly ${cur()}${l.audit.estLeakPerMonth.toLocaleString("en-IN")} in lost enquiries every month`;
+  if (l.audit?.estLeakPerMonth)
+    return `that's roughly ${cur()}${l.audit.estLeakPerMonth.toLocaleString("en-IN")} in lost enquiries every month`;
   return "every week without fixing this means lost enquiries";
 }
 
@@ -49,7 +52,9 @@ export function buildSequence(lead: Lead, channel: Channel, tone: Tone): Sequenc
       {
         day: 3,
         label: "Day 3 · Inaction cost",
-        subject: hi ? `Re: ${name} — har mahine kitna ja raha hai?` : `Re: what this is costing every month`,
+        subject: hi
+          ? `Re: ${name} — har mahine kitna ja raha hai?`
+          : `Re: what this is costing every month`,
         body: hi
           ? `Sir/Ma'am, pichle message mein point yeh tha: ${leakLine(lead)}.\n\nCompetitors jo mobile-friendly hain, wahi searches jeet rahe hain. Fix karna 7 din ka kaam hai, starting ${cur()}${starter()} se.\n\n5 minute call rakhein? Aaj ya kal dono theek hai.`
           : `Following up with the number that matters: ${leakLine(lead)}.\n\nBusinesses that fix this usually recover it within weeks — the work takes ~7 days and starts at ${cur()}${starter()}.\n\nOpen to a 5-minute call today or tomorrow?`,
@@ -118,7 +123,7 @@ export function outreachLinks(lead: Lead) {
   const first = buildSequence(lead, "whatsapp", "english")[0].body.replace(/\n/g, " ");
   return {
     whatsapp:
-      lead.whatsapp ?? lead.phone
+      (lead.whatsapp ?? lead.phone)
         ? `https://wa.me/${(lead.whatsapp ?? lead.phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(first.slice(0, 600))}`
         : undefined,
     instagram: lead.instagram ? `https://ig.me/m/${lead.instagram}` : undefined,

@@ -11,19 +11,19 @@
 
 All six modules import only `../types` (type-only) and, in two cases, each other (`audit.ts` imports `normalizeUrl` from `./hunt`; `enrich.ts` imports `extractContacts`/`normalizeUrl` from `./hunt`). None of them touches the filesystem, the database, Next.js APIs, or React. That makes this the cheapest high-value test surface in the repo (audit §10). The single external effect any of them can produce is the **global `fetch`** call — which is trivially intercepted with `vi.stubGlobal("fetch", …)` because none of the modules injects a transport.
 
-| Module | Exports | Purity | External effects | Mocking needed |
-|---|---|---|---|---|
-| `score.ts` | `computeScore(lead: Partial<Lead>): { score: number; reason: string[] }` | **Fully pure.** Deterministic arithmetic + regexes; no clock, no fetch, no env. | None | None — table-driven tests only |
-| `outreach.ts` | `buildSequence(lead, channel, tone)`, `outreachLinks(lead)`, types `Channel`/`Tone`/`SequenceMsg` | **Pure modulo env.** Reads `process.env.LEADFORGE_CURRENCY / _PRICE_STARTER / _DEMO_URL` **at call time** via `cur()/starter()/demo()` thunks — so `vi.stubEnv` works with no module resetting. | None | `vi.stubEnv` for pricing tests; nothing else |
-| `enrich.ts` | `enrich(lead): Promise<Partial<Lead>>` | **Effectful, single seam.** Global `fetch` (homepage, then `/contact`, `/contact-us`, `/about` sequentially, 8–12 s `AbortSignal.timeout`). No `res.ok` short-circuit on the homepage — a non-ok homepage still falls through to the contact-page loop (worth pinning). | Network (SSRF surface per audit §6.3 — the tests never hit a real host) | fetch mock; no fs, no timers |
-| `audit.ts` | `auditSite(lead): Promise<AuditResult>` | **Effectful + clock-coupled.** Global `fetch` + wall-clock latency via two `Date.now()` calls (`t0`, post-fetch). Note it never checks `res.ok` — a 500 body is audited as if healthy (worth pinning). | Network + latency measurement | fetch mock (controls `res.text()`, `res.url`); **fake `Date` only** (`vi.useFakeTimers({ toFake: ["Date"] })`) with `vi.advanceTimersByTime` inside the mock responder to synthesize deterministic latency |
-| `hunt.ts` | `extractContacts`, `normalizeUrl`, `hostOf`, `huntMaps`, `huntSearch`, `huntCrawl` | Mixed: the three helpers are **pure**; the three hunt functions are **effectful** with a 4-endpoint fan-out (Nominatim geocode → Overpass POST; DDG html → DDG lite; arbitrary site + one contact-page follow). Important for test design: `EMAIL_RE`, `PHONE_RE`, `cleanPhone`, `TAG_MAP`, `escapeRe`, `decodeDdg`, and `parseDdg` are **module-private** — every bug pin against them (§7.5, §7.18, §6.4, TAG_MAP fallback) must travel through the exported functions. | Network | fetch mock with route matching (host-per-route); fixtures for DDG HTML and Overpass JSON |
-| `negotiator.ts` | `ruleReply(lead, msg, history)` (sync, pure), `negotiate(lead, msg, history)` (async), interface `NegotiatorResult` | `ruleReply` is **pure** but reads env at call time (`LEADFORGE_OFFER/_PRICE_STARTER/_PRICE_PRO/_CURRENCY/_DEMO_URL`). `negotiate` = Gemini-first (`GEMINI_API_KEY`), rules-fallback; `geminiReply` is private, so it is tested **only through `negotiate`**. The Gemini call puts the API key in the URL query string (§6.5) — tests assert against a placeholder, never a real key. | Network (Gemini only), env | `vi.stubEnv` + fetch mock; `ruleReply` tests need nothing |
+| Module          | Exports                                                                                                             | Purity                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | External effects                                                        | Mocking needed                                                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score.ts`      | `computeScore(lead: Partial<Lead>): { score: number; reason: string[] }`                                            | **Fully pure.** Deterministic arithmetic + regexes; no clock, no fetch, no env.                                                                                                                                                                                                                                                                                                                                                                                           | None                                                                    | None — table-driven tests only                                                                                                                                                                             |
+| `outreach.ts`   | `buildSequence(lead, channel, tone)`, `outreachLinks(lead)`, types `Channel`/`Tone`/`SequenceMsg`                   | **Pure modulo env.** Reads `process.env.LEADFORGE_CURRENCY / _PRICE_STARTER / _DEMO_URL` **at call time** via `cur()/starter()/demo()` thunks — so `vi.stubEnv` works with no module resetting.                                                                                                                                                                                                                                                                           | None                                                                    | `vi.stubEnv` for pricing tests; nothing else                                                                                                                                                               |
+| `enrich.ts`     | `enrich(lead): Promise<Partial<Lead>>`                                                                              | **Effectful, single seam.** Global `fetch` (homepage, then `/contact`, `/contact-us`, `/about` sequentially, 8–12 s `AbortSignal.timeout`). No `res.ok` short-circuit on the homepage — a non-ok homepage still falls through to the contact-page loop (worth pinning).                                                                                                                                                                                                   | Network (SSRF surface per audit §6.3 — the tests never hit a real host) | fetch mock; no fs, no timers                                                                                                                                                                               |
+| `audit.ts`      | `auditSite(lead): Promise<AuditResult>`                                                                             | **Effectful + clock-coupled.** Global `fetch` + wall-clock latency via two `Date.now()` calls (`t0`, post-fetch). Note it never checks `res.ok` — a 500 body is audited as if healthy (worth pinning).                                                                                                                                                                                                                                                                    | Network + latency measurement                                           | fetch mock (controls `res.text()`, `res.url`); **fake `Date` only** (`vi.useFakeTimers({ toFake: ["Date"] })`) with `vi.advanceTimersByTime` inside the mock responder to synthesize deterministic latency |
+| `hunt.ts`       | `extractContacts`, `normalizeUrl`, `hostOf`, `huntMaps`, `huntSearch`, `huntCrawl`                                  | Mixed: the three helpers are **pure**; the three hunt functions are **effectful** with a 4-endpoint fan-out (Nominatim geocode → Overpass POST; DDG html → DDG lite; arbitrary site + one contact-page follow). Important for test design: `EMAIL_RE`, `PHONE_RE`, `cleanPhone`, `TAG_MAP`, `escapeRe`, `decodeDdg`, and `parseDdg` are **module-private** — every bug pin against them (§7.5, §7.18, §6.4, TAG_MAP fallback) must travel through the exported functions. | Network                                                                 | fetch mock with route matching (host-per-route); fixtures for DDG HTML and Overpass JSON                                                                                                                   |
+| `negotiator.ts` | `ruleReply(lead, msg, history)` (sync, pure), `negotiate(lead, msg, history)` (async), interface `NegotiatorResult` | `ruleReply` is **pure** but reads env at call time (`LEADFORGE_OFFER/_PRICE_STARTER/_PRICE_PRO/_CURRENCY/_DEMO_URL`). `negotiate` = Gemini-first (`GEMINI_API_KEY`), rules-fallback; `geminiReply` is private, so it is tested **only through `negotiate`**. The Gemini call puts the API key in the URL query string (§6.5) — tests assert against a placeholder, never a real key.                                                                                      | Network (Gemini only), env                                              | `vi.stubEnv` + fetch mock; `ruleReply` tests need nothing                                                                                                                                                  |
 
 **Sequencing / determinism notes**
 
-- Nothing here needs real sleep: every timeout lives in `AbortSignal.timeout`, which Node keeps as an *unref'd* timer, so mocked fetches that resolve immediately never stall the runner.
-- **Fake-timer policy (important):** never call bare `vi.useFakeTimers()` in this suite — faking all timers can freeze `AbortSignal.timeout` semantics and queue-happy timers. The suite fakes **only `Date`** (`toFake: ["Date"]`) and advances the clock *inside* mocked fetch responders (`vi.advanceTimersByTime(ms)`) so that `audit.ts`'s `Date.now()` delta and `hunt.ts`'s `Date.now().toString(36)` ids become exactly deterministic. `tests/setup.ts` restores real timers after every test.
+- Nothing here needs real sleep: every timeout lives in `AbortSignal.timeout`, which Node keeps as an _unref'd_ timer, so mocked fetches that resolve immediately never stall the runner.
+- **Fake-timer policy (important):** never call bare `vi.useFakeTimers()` in this suite — faking all timers can freeze `AbortSignal.timeout` semantics and queue-happy timers. The suite fakes **only `Date`** (`toFake: ["Date"]`) and advances the clock _inside_ mocked fetch responders (`vi.advanceTimersByTime(ms)`) so that `audit.ts`'s `Date.now()` delta and `hunt.ts`'s `Date.now().toString(36)` ids become exactly deterministic. `tests/setup.ts` restores real timers after every test.
 - Env hygiene: `tests/setup.ts` runs `vi.unstubAllEnvs()` after every test, so `LEADFORGE_*` / `GEMINI_API_KEY` stubs can never leak between files. Vitest does **not** load `.env` into `process.env` by default, so the suite is hermetic even on a developer machine that has real keys configured.
 - Modules hold no mutable module-level state (only constants/maps), so files can run in parallel and in any order.
 
@@ -125,14 +125,14 @@ import { afterEach, vi } from "vitest";
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals(); // puts the real fetch back
-  vi.unstubAllEnvs();    // drops LEADFORGE_* / GEMINI_API_KEY stubs
-  vi.useRealTimers();    // ends any toFake:["Date"] window
+  vi.unstubAllEnvs(); // drops LEADFORGE_* / GEMINI_API_KEY stubs
+  vi.useRealTimers(); // ends any toFake:["Date"] window
 });
 ```
 
 ### 2.5 `tests/helpers/fetch-mock.ts` (complete — the fetch mock helper)
 
-Design goals: (1) engines call the **global** fetch, so one `vi.stubGlobal` intercepts Nominatim, Overpass, DuckDuckGo, Gemini, and arbitrary lead sites; (2) routes are matched by substring or regex with **first-match-wins** (register specific paths before host catch-alls — the contact-page tests rely on this); (3) every call is recorded (url/method/headers/body) because most of the interesting assertions here are about *what the engines send*, not what they get back; (4) a miss **throws** instead of falling through to the network — a mis-mocked test fails loudly, never live. Real `Response` objects are materialized so `res.ok`, `res.status`, `res.text()`, and `res.json()` behave exactly like undici's, and `res.url` can be overridden for `audit.ts`'s HTTPS-downgrade check.
+Design goals: (1) engines call the **global** fetch, so one `vi.stubGlobal` intercepts Nominatim, Overpass, DuckDuckGo, Gemini, and arbitrary lead sites; (2) routes are matched by substring or regex with **first-match-wins** (register specific paths before host catch-alls — the contact-page tests rely on this); (3) every call is recorded (url/method/headers/body) because most of the interesting assertions here are about _what the engines send_, not what they get back; (4) a miss **throws** instead of falling through to the network — a mis-mocked test fails loudly, never live. Real `Response` objects are materialized so `res.ok`, `res.status`, `res.text()`, and `res.json()` behave exactly like undici's, and `res.url` can be overridden for `audit.ts`'s HTTPS-downgrade check.
 
 ```ts
 /**
@@ -148,13 +148,13 @@ export interface MockCall {
   url: string;
   method: string;
   headers: Record<string, string>; // lowercase keys (Headers.forEach)
-  bodyText?: string;               // string body (URLSearchParams- or JSON-encoded)
+  bodyText?: string; // string body (URLSearchParams- or JSON-encoded)
   /** Parsed application/x-www-form-urlencoded body (Overpass posts `data=...`). */
   form: URLSearchParams;
 }
 
 export interface MockResponseSpec {
-  status?: number;                       // default 200; ok = status < 400 (real Response)
+  status?: number; // default 200; ok = status < 400 (real Response)
   headers?: Record<string, string>;
   /** Raw body text. Ignored when `json` is set. */
   body?: string;
@@ -165,8 +165,7 @@ export interface MockResponseSpec {
 }
 
 export type Responder =
-  | MockResponseSpec
-  | ((call: MockCall) => MockResponseSpec | Promise<MockResponseSpec>);
+  MockResponseSpec | ((call: MockCall) => MockResponseSpec | Promise<MockResponseSpec>);
 
 type Matcher = string | RegExp; // substring or regex — use NON-global regexes (lastIndex safety)
 
@@ -447,21 +446,64 @@ const SITE = "https://x.in";
 
 const rows: Row[] = [
   // ── individual weights (each isolated against a zero-value website) ──
-  { name: "email alone adds +25", lead: { email: "care@sharmadental.in", website: SITE }, score: 25, reason: "email found (+25)" },
-  { name: "phone alone adds +18", lead: { phone: "+919876543210", website: SITE }, score: 18, reason: "phone (+18)" },
-  { name: "whatsapp WITHOUT phone adds +12", lead: { whatsapp: "919876543210", website: SITE }, score: 12, reason: "WhatsApp (+12)" },
+  {
+    name: "email alone adds +25",
+    lead: { email: "care@sharmadental.in", website: SITE },
+    score: 25,
+    reason: "email found (+25)",
+  },
+  {
+    name: "phone alone adds +18",
+    lead: { phone: "+919876543210", website: SITE },
+    score: 18,
+    reason: "phone (+18)",
+  },
+  {
+    name: "whatsapp WITHOUT phone adds +12",
+    lead: { whatsapp: "919876543210", website: SITE },
+    score: 12,
+    reason: "WhatsApp (+12)",
+  },
   {
     name: "whatsapp WITH phone suppresses the +12 (phone branch wins)",
     lead: { phone: "+919876543210", whatsapp: "919876543210", website: SITE },
     score: 18,
     reason: "phone (+18)",
   },
-  { name: "instagram alone adds +8", lead: { instagram: "sharmadental", website: SITE }, score: 8, reason: "socials (+8)" },
-  { name: "facebook alone adds +8", lead: { facebook: "SharmaDentalPune", website: SITE }, score: 8, reason: "socials (+8)" },
-  { name: "rating exactly 4.3 adds +10", lead: { rating: 4.3, website: SITE }, score: 10, reason: "rating 4.3★ (+10)" },
-  { name: "rating 4.29 does not qualify → clamps to the 4 floor", lead: { rating: 4.29, website: SITE }, score: 4 },
-  { name: "non-numeric rating adds nothing (typeof guard)", lead: { rating: "4.8" as unknown as number, website: SITE }, score: 4 },
-  { name: "exactly 50 reviews adds +8", lead: { reviews: 50, website: SITE }, score: 8, reason: "50 reviews — real demand (+8)" },
+  {
+    name: "instagram alone adds +8",
+    lead: { instagram: "sharmadental", website: SITE },
+    score: 8,
+    reason: "socials (+8)",
+  },
+  {
+    name: "facebook alone adds +8",
+    lead: { facebook: "SharmaDentalPune", website: SITE },
+    score: 8,
+    reason: "socials (+8)",
+  },
+  {
+    name: "rating exactly 4.3 adds +10",
+    lead: { rating: 4.3, website: SITE },
+    score: 10,
+    reason: "rating 4.3★ (+10)",
+  },
+  {
+    name: "rating 4.29 does not qualify → clamps to the 4 floor",
+    lead: { rating: 4.29, website: SITE },
+    score: 4,
+  },
+  {
+    name: "non-numeric rating adds nothing (typeof guard)",
+    lead: { rating: "4.8" as unknown as number, website: SITE },
+    score: 4,
+  },
+  {
+    name: "exactly 50 reviews adds +8",
+    lead: { reviews: 50, website: SITE },
+    score: 8,
+    reason: "50 reviews — real demand (+8)",
+  },
   { name: "49 reviews does not qualify", lead: { reviews: 49, website: SITE }, score: 4 },
   {
     name: "an EMPTY lead still earns the no-website bonus (+14) — a surprising but real default",
@@ -492,12 +534,41 @@ const rows: Row[] = [
     score: 4,
   },
   // ── service-category regex (score.ts:46) ────────────────────────────
-  { name: "service category 'Dentist' adds +8 (case-insensitive)", lead: { category: "Dentist", website: SITE }, score: 8, reason: "service business (+8)" },
-  { name: "service keyword in the NAME adds +8", lead: { name: "Radiance Salon", website: SITE }, score: 8, reason: "service business (+8)" },
-  { name: "'Real Estate' (spaced) matches real ?estate", lead: { name: "Real Estate Brokers", website: SITE }, score: 8, reason: "service business (+8)" },
-  { name: "'RealEstate' (unspaced) matches too", lead: { name: "RealEstate Hub", website: SITE }, score: 8, reason: "service business (+8)" },
-  { name: "uppercase 'ACME CAFE' matches (i flag)", lead: { name: "ACME CAFE", website: SITE }, score: 8, reason: "service business (+8)" },
-  { name: "non-service trade 'plumbing services' gets no bonus", lead: { name: "Suresh Plumbing Services", website: SITE }, score: 4 },
+  {
+    name: "service category 'Dentist' adds +8 (case-insensitive)",
+    lead: { category: "Dentist", website: SITE },
+    score: 8,
+    reason: "service business (+8)",
+  },
+  {
+    name: "service keyword in the NAME adds +8",
+    lead: { name: "Radiance Salon", website: SITE },
+    score: 8,
+    reason: "service business (+8)",
+  },
+  {
+    name: "'Real Estate' (spaced) matches real ?estate",
+    lead: { name: "Real Estate Brokers", website: SITE },
+    score: 8,
+    reason: "service business (+8)",
+  },
+  {
+    name: "'RealEstate' (unspaced) matches too",
+    lead: { name: "RealEstate Hub", website: SITE },
+    score: 8,
+    reason: "service business (+8)",
+  },
+  {
+    name: "uppercase 'ACME CAFE' matches (i flag)",
+    lead: { name: "ACME CAFE", website: SITE },
+    score: 8,
+    reason: "service business (+8)",
+  },
+  {
+    name: "non-service trade 'plumbing services' gets no bonus",
+    lead: { name: "Suresh Plumbing Services", website: SITE },
+    score: 4,
+  },
   // ── clamps ───────────────────────────────────────────────────────────
   {
     name: "a website-only lead (raw score 0) clamps UP to 4 with the fallback reason",
@@ -563,7 +634,7 @@ describe("computeScore — weight table", () => {
 
 ### 3.b `tests/unit/negotiator.test.ts` (complete)
 
-Covers: the agreement regex (full token table + word-boundary negatives), the §7.3 "ok at turn ≥ 4 locks a ₹14,999 deal" bug pinned with `it.fails` (plus a *shadow* test that pins today's behavior so the fix flip is visible in one commit), every objection handler, the opening/discovery branch and `ctx()` rendering, the even/odd generic advance, the dead both-branches-equal ternary at `negotiator.ts:99` (§8.3), env-driven pricing, and the Gemini path through `negotiate()` — fallback-to-rules on no key / HTTP error / thrown fetch / empty text, the last-8-turns window with `assistant→model` role mapping, and the `DEAL_LOCKED` sentinel (§7.4).
+Covers: the agreement regex (full token table + word-boundary negatives), the §7.3 "ok at turn ≥ 4 locks a ₹14,999 deal" bug pinned with `it.fails` (plus a _shadow_ test that pins today's behavior so the fix flip is visible in one commit), every objection handler, the opening/discovery branch and `ctx()` rendering, the even/odd generic advance, the dead both-branches-equal ternary at `negotiator.ts:99` (§8.3), env-driven pricing, and the Gemini path through `negotiate()` — fallback-to-rules on no key / HTTP error / thrown fetch / empty text, the last-8-turns window with `assistant→model` role mapping, and the `DEAL_LOCKED` sentinel (§7.4).
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -632,15 +703,12 @@ describe("ruleReply — agreement detection & deal lock", () => {
     expect(ruleReply(makeLead({ stage: "new" }), "yes", makeChat(3)).locked).toBe(false);
   });
 
-  it.fails(
-    "AUDIT §7.3 (currently broken): a bare 'ok' at turn >= 4 locks a ₹14,999 deal",
-    () => {
-      const r = ruleReply(makeLead({ stage: "new" }), "ok", makeChat(4));
-      // Desired behavior: a generic agreement token must NOT auto-close a deal.
-      expect(r.locked).toBe(false);
-      expect(r.dealValue).toBeUndefined();
-    },
-  );
+  it.fails("AUDIT §7.3 (currently broken): a bare 'ok' at turn >= 4 locks a ₹14,999 deal", () => {
+    const r = ruleReply(makeLead({ stage: "new" }), "ok", makeChat(4));
+    // Desired behavior: a generic agreement token must NOT auto-close a deal.
+    expect(r.locked).toBe(false);
+    expect(r.dealValue).toBeUndefined();
+  });
 
   it("AUDIT §7.3 shadow (pins today's behavior — delete when the regex is tightened)", () => {
     const r = ruleReply(makeLead({ stage: "new" }), "ok", makeChat(4));
@@ -673,10 +741,18 @@ describe("ruleReply — objection handlers", () => {
   });
 
   it("time objection: defers, keeps the current stage", () => {
-    expect(ruleReply(makeLead({ stage: "new" }), "i'm busy, call back later", makeChat(2)).stage).toBe("contacted");
-    expect(ruleReply(makeLead({ stage: "contacted" }), "i'm busy, call back later", makeChat(2)).stage).toBe("contacted");
-    expect(ruleReply(makeLead({ stage: "negotiating" }), "very busy now", makeChat(2)).stage).toBe("negotiating");
-    expect(ruleReply(makeLead({ stage: "negotiating" }), "very busy now", makeChat(2)).locked).toBe(false);
+    expect(
+      ruleReply(makeLead({ stage: "new" }), "i'm busy, call back later", makeChat(2)).stage,
+    ).toBe("contacted");
+    expect(
+      ruleReply(makeLead({ stage: "contacted" }), "i'm busy, call back later", makeChat(2)).stage,
+    ).toBe("contacted");
+    expect(ruleReply(makeLead({ stage: "negotiating" }), "very busy now", makeChat(2)).stage).toBe(
+      "negotiating",
+    );
+    expect(ruleReply(makeLead({ stage: "negotiating" }), "very busy now", makeChat(2)).locked).toBe(
+      false,
+    );
   });
 
   it("competitor objection: differentiators, stage negotiating", () => {
@@ -765,7 +841,9 @@ describe("negotiate() — Gemini upgrade path (tested through the public async A
     const mock = installFetchMock();
     mock.on(
       /generativelanguage\.googleapis\.com/,
-      jsonResponse({ candidates: [{ content: { parts: [{ text: "Which area gets you most enquiries?" }] } }] }),
+      jsonResponse({
+        candidates: [{ content: { parts: [{ text: "Which area gets you most enquiries?" }] } }],
+      }),
     );
     const lead = negotiatingLead();
     const history = makeChat(12);
@@ -796,7 +874,10 @@ describe("negotiate() — Gemini upgrade path (tested through the public async A
 
   it("treats DEAL_LOCKED in the model output as a lock (AUDIT §7.4 sentinel)", async () => {
     const mock = installFetchMock();
-    mock.on(/generativelanguage/, jsonResponse({ candidates: [{ content: { parts: [{ text: "DEAL_LOCKED" }] } }] }));
+    mock.on(
+      /generativelanguage/,
+      jsonResponse({ candidates: [{ content: { parts: [{ text: "DEAL_LOCKED" }] } }] }),
+    );
     const lead = negotiatingLead();
     const history = makeChat(2);
     const r = await negotiate(lead, "ok done", history);
@@ -809,9 +890,23 @@ describe("negotiate() — Gemini upgrade path (tested through the public async A
   });
 
   it.each([
-    ["HTTP error", (mock: ReturnType<typeof installFetchMock>) => mock.on(/generativelanguage/, jsonResponse({ error: { message: "quota" } }, 500))],
-    ["fetch throw", (mock: ReturnType<typeof installFetchMock>) => mock.on(/generativelanguage/, () => { throw new Error("ECONNREFUSED"); })],
-    ["empty candidates", (mock: ReturnType<typeof installFetchMock>) => mock.on(/generativelanguage/, jsonResponse({ candidates: [] }))],
+    [
+      "HTTP error",
+      (mock: ReturnType<typeof installFetchMock>) =>
+        mock.on(/generativelanguage/, jsonResponse({ error: { message: "quota" } }, 500)),
+    ],
+    [
+      "fetch throw",
+      (mock: ReturnType<typeof installFetchMock>) =>
+        mock.on(/generativelanguage/, () => {
+          throw new Error("ECONNREFUSED");
+        }),
+    ],
+    [
+      "empty candidates",
+      (mock: ReturnType<typeof installFetchMock>) =>
+        mock.on(/generativelanguage/, jsonResponse({ candidates: [] })),
+    ],
   ])("falls back to rules on %s", async (_label, setup) => {
     const mock = installFetchMock();
     setup(mock);
@@ -823,11 +918,18 @@ describe("negotiate() — Gemini upgrade path (tested through the public async A
 
 ### 3.c `tests/unit/hunt.test.ts` (complete)
 
-Covers: `normalizeUrl`/`hostOf` tables; `extractContacts` (email dedupe/lowercasing/asset-filter, the phone formats, the §7.18 date-as-phone false positive and the ≥10-digit `cleanPhone` rule, the §7.5 `instagram.com/reel/` and `facebook.com/profile.php` capture bugs, `wa.me` extraction); `huntMaps` (Nominatim→bbox reordering, query construction, exact + substring TAG_MAP matching + unknown-niche fallback, `out center` cap, element→Candidate mapping, §7.6 node/way id dedupe collision, the §6.4 unescaped-quote injection payload pinned as *current* output, all error paths); `huntSearch` against the fixture HTML (redirect decoding, tag/entity stripping, `/y.js` ad skip, `hostOf` name fallback, the html→lite fallback chain, total-failure error, limit slicing, frozen-clock ids); and `huntCrawl` (direct contacts, contact-page follow, dead-end and error tolerance, failure status, title fallback). Private helpers (`cleanPhone`, `TAG_MAP`, `escapeRe`, `parseDdg`, `decodeDdg`) are exercised through these exported surfaces — exporting them would allow tighter pins (one-line change each).
+Covers: `normalizeUrl`/`hostOf` tables; `extractContacts` (email dedupe/lowercasing/asset-filter, the phone formats, the §7.18 date-as-phone false positive and the ≥10-digit `cleanPhone` rule, the §7.5 `instagram.com/reel/` and `facebook.com/profile.php` capture bugs, `wa.me` extraction); `huntMaps` (Nominatim→bbox reordering, query construction, exact + substring TAG_MAP matching + unknown-niche fallback, `out center` cap, element→Candidate mapping, §7.6 node/way id dedupe collision, the §6.4 unescaped-quote injection payload pinned as _current_ output, all error paths); `huntSearch` against the fixture HTML (redirect decoding, tag/entity stripping, `/y.js` ad skip, `hostOf` name fallback, the html→lite fallback chain, total-failure error, limit slicing, frozen-clock ids); and `huntCrawl` (direct contacts, contact-page follow, dead-end and error tolerance, failure status, title fallback). Private helpers (`cleanPhone`, `TAG_MAP`, `escapeRe`, `parseDdg`, `decodeDdg`) are exercised through these exported surfaces — exporting them would allow tighter pins (one-line change each).
 
 ```ts
 import { describe, expect, it, vi } from "vitest";
-import { extractContacts, hostOf, huntCrawl, huntMaps, huntSearch, normalizeUrl } from "@/lib/engines/hunt";
+import {
+  extractContacts,
+  hostOf,
+  huntCrawl,
+  huntMaps,
+  huntSearch,
+  normalizeUrl,
+} from "@/lib/engines/hunt";
 import { htmlResponse, installFetchMock, jsonResponse } from "../helpers/fetch-mock";
 import { DDG_HTML, NOMINATIM_PUNE, OVERPASS_DENTIST_PUNE } from "../helpers/fixtures";
 
@@ -894,7 +996,9 @@ describe("extractContacts", () => {
   });
 
   it("AUDIT §7.5 (known bug): instagram.com/reel/… captures 'reel' as the handle", () => {
-    expect(extractContacts("watch https://www.instagram.com/reel/DXyz1234/ now").instagram).toBe("reel");
+    expect(extractContacts("watch https://www.instagram.com/reel/DXyz1234/ now").instagram).toBe(
+      "reel",
+    );
   });
 
   it("AUDIT §7.5 (known bug): instagram.com/tv/… captures 'tv'; /p/ luckily produces nothing (handle needs 2+ chars)", () => {
@@ -1098,7 +1202,9 @@ describe("huntSearch", () => {
   it("throws when every search frontend is unreachable", async () => {
     const mock = installFetchMock();
     mock.on(/duckduckgo\.com/, htmlResponse("", 503));
-    await expect(huntSearch("q", 10)).rejects.toThrow("Search engine unreachable from this machine");
+    await expect(huntSearch("q", 10)).rejects.toThrow(
+      "Search engine unreachable from this machine",
+    );
   });
 
   it("slices results to the requested limit", async () => {
@@ -1345,11 +1451,46 @@ describe("auditSite — clamps (audit.ts:62)", () => {
 describe("auditSite — the fabricated estLeakPerMonth formula (AUDIT §4.3, pinned exactly)", () => {
   // 15000 + (score<40 ? 12000 : score<65 ? 7000 : 3000) + min(max(reviews,10) * 60, 9000)
   it.each([
-    ["good site (78) + 200 reviews → tier 3,000 + capped reviews 9,000", SITE_OK, "https://acmedental.in", 200, 300, 15000 + 3000 + 9000],
-    ["good site (78) + no reviews → default 30 × 60 = 1,800", SITE_OK, "https://acmedental.in", undefined, 300, 15000 + 3000 + 1800],
-    ["good site (78) + 5 reviews → floored at 10 × 60 = 600", SITE_OK, "https://acmedental.in", 5, 300, 15000 + 3000 + 600],
-    ["mid site (45: https+fast, no viewport, border-CTA) → tier 7,000", SITE_BORDER_ONLY, "https://acmedental.in", undefined, 100, 15000 + 7000 + 1800],
-    ["bad site (3: http+slow, no viewport, no CTA) → tier 12,000", SITE_MIN, "http://acmedental.in", undefined, 3500, 15000 + 12000 + 1800],
+    [
+      "good site (78) + 200 reviews → tier 3,000 + capped reviews 9,000",
+      SITE_OK,
+      "https://acmedental.in",
+      200,
+      300,
+      15000 + 3000 + 9000,
+    ],
+    [
+      "good site (78) + no reviews → default 30 × 60 = 1,800",
+      SITE_OK,
+      "https://acmedental.in",
+      undefined,
+      300,
+      15000 + 3000 + 1800,
+    ],
+    [
+      "good site (78) + 5 reviews → floored at 10 × 60 = 600",
+      SITE_OK,
+      "https://acmedental.in",
+      5,
+      300,
+      15000 + 3000 + 600,
+    ],
+    [
+      "mid site (45: https+fast, no viewport, border-CTA) → tier 7,000",
+      SITE_BORDER_ONLY,
+      "https://acmedental.in",
+      undefined,
+      100,
+      15000 + 7000 + 1800,
+    ],
+    [
+      "bad site (3: http+slow, no viewport, no CTA) → tier 12,000",
+      SITE_MIN,
+      "http://acmedental.in",
+      undefined,
+      3500,
+      15000 + 12000 + 1800,
+    ],
   ])("%s", async (_label, html, website, reviews, msAdvance, want) => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-29T06:00:00.000Z") });
     const mock = installFetchMock();
@@ -1450,7 +1591,8 @@ describe("buildSequence — channel × tone matrix", () => {
   });
 
   it("rating/review bits are interpolated when present", () => {
-    const body = buildSequence(makeLead({ rating: 4.6, reviews: 87 }), "whatsapp", "english")[0].body;
+    const body = buildSequence(makeLead({ rating: 4.6, reviews: 87 }), "whatsapp", "english")[0]
+      .body;
     expect(body).toContain("(4.6★, 87 reviews)");
   });
 });
@@ -1511,7 +1653,8 @@ describe("buildSequence — leakLine formatting", () => {
   });
 
   it("no audit → the soft fallback line", () => {
-    const body = buildSequence(makeLead({ website: "https://x.in" }), "whatsapp", "english")[1].body;
+    const body = buildSequence(makeLead({ website: "https://x.in" }), "whatsapp", "english")[1]
+      .body;
     expect(body).toContain("every week without fixing this means lost enquiries");
   });
 });
@@ -1645,7 +1788,10 @@ describe("enrich", () => {
   it("falls back through /contact → /contact-us → /about, stopping at the first page with contacts", async () => {
     const mock = installFetchMock();
     mock.on("acmedental.in/contact-us", htmlResponse(CONTACT_US));
-    mock.on("acmedental.in/contact", htmlResponse("<html><body>form only, no text contacts</body></html>"));
+    mock.on(
+      "acmedental.in/contact",
+      htmlResponse("<html><body>form only, no text contacts</body></html>"),
+    );
     mock.on(/acmedental\.in/, htmlResponse(HOME_EMPTY));
     const patch = await enrich(makeLead({ website: "acmedental.in" }));
     expect(mock.calls.map((c) => c.url)).toEqual([
@@ -1709,30 +1855,30 @@ describe("enrich", () => {
 
 ## 4) Known-bug pin registry (what flips when the audit's P0/P1 fixes land)
 
-| Audit ref | Bug | Test location | Current pin | Post-fix action |
-|---|---|---|---|---|
-| §7.3 | `ok` at turn ≥ 4 locks a ₹14,999 deal | `negotiator.test.ts` | `it.fails` asserts the *desired* behavior (fails today) + a shadow test pins today's behavior | Fix lands → `it.fails` goes green → **delete the shadow test and the `.fails` modifier** |
-| §7.4 | `DEAL_LOCKED` sentinel honors untrusted model output | `negotiator.test.ts` Gemini path | Locked behavior pinned as current | If sentinel is replaced with structured tool-calls, rewrite the sentinel test |
-| §6.4 | `escapeRe` doesn't escape `"` → Overpass QL injection | `hunt.test.ts` huntMaps | Asserts the raw payload lands in the query (current, vulnerable) | Flip the assertion to expect the escaped/rejected form (instructions inline) |
-| §7.5 | IG `/reel/`/`/tv/` and FB `profile.php` captured as handles | `hunt.test.ts` extractContacts | Pinned as current | Tighten regexes → change to `toBeUndefined()` |
-| §7.6 | node/way id-space dedupe collision | `hunt.test.ts` huntMaps happy path | `Kolab Gym` (way 501) asserted absent | Fix to `${type}-${id}` → add `Kolab Gym` to expectations |
-| §7.17 | CTA regex matches `border` | `audit.test.ts` | `hasCta === true` for a border-only page | Add word boundaries → flip to `false` |
-| §7.18 | `PHONE_RE` harvests date+price runs | `hunt.test.ts` extractContacts | `"2024202514999"` pinned as a phone | Tighten regex → flip to `[]` |
-| §8.3 | Dead ternary `negotiator.ts:99` | `negotiator.test.ts` | Both stage outcomes asserted equal (`"negotiating"`) | Simplify to `stage: "negotiating"` — test stays green |
-| §7.24 | `scoreReason` comma-join contract | `score.test.ts` | Invariant: no reason contains `", "` | Structural fix (`string[]` end-to-end) keeps this green |
+| Audit ref | Bug                                                         | Test location                      | Current pin                                                                                   | Post-fix action                                                                          |
+| --------- | ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| §7.3      | `ok` at turn ≥ 4 locks a ₹14,999 deal                       | `negotiator.test.ts`               | `it.fails` asserts the _desired_ behavior (fails today) + a shadow test pins today's behavior | Fix lands → `it.fails` goes green → **delete the shadow test and the `.fails` modifier** |
+| §7.4      | `DEAL_LOCKED` sentinel honors untrusted model output        | `negotiator.test.ts` Gemini path   | Locked behavior pinned as current                                                             | If sentinel is replaced with structured tool-calls, rewrite the sentinel test            |
+| §6.4      | `escapeRe` doesn't escape `"` → Overpass QL injection       | `hunt.test.ts` huntMaps            | Asserts the raw payload lands in the query (current, vulnerable)                              | Flip the assertion to expect the escaped/rejected form (instructions inline)             |
+| §7.5      | IG `/reel/`/`/tv/` and FB `profile.php` captured as handles | `hunt.test.ts` extractContacts     | Pinned as current                                                                             | Tighten regexes → change to `toBeUndefined()`                                            |
+| §7.6      | node/way id-space dedupe collision                          | `hunt.test.ts` huntMaps happy path | `Kolab Gym` (way 501) asserted absent                                                         | Fix to `${type}-${id}` → add `Kolab Gym` to expectations                                 |
+| §7.17     | CTA regex matches `border`                                  | `audit.test.ts`                    | `hasCta === true` for a border-only page                                                      | Add word boundaries → flip to `false`                                                    |
+| §7.18     | `PHONE_RE` harvests date+price runs                         | `hunt.test.ts` extractContacts     | `"2024202514999"` pinned as a phone                                                           | Tighten regex → flip to `[]`                                                             |
+| §8.3      | Dead ternary `negotiator.ts:99`                             | `negotiator.test.ts`               | Both stage outcomes asserted equal (`"negotiating"`)                                          | Simplify to `stage: "negotiating"` — test stays green                                    |
+| §7.24     | `scoreReason` comma-join contract                           | `score.test.ts`                    | Invariant: no reason contains `", "`                                                          | Structural fix (`string[]` end-to-end) keeps this green                                  |
 
 ---
 
 ## 5) Coverage map for the six engine files
 
-| File | Tested surfaces | Stmts | Branch | Notes |
-|---|---|---|---|---|
-| `src/lib/engines/score.ts` | all 9 weights, boundaries (4.3 / 50 / 2500 ms), XOR interactions, both clamps, fallback reason, no-comma invariant | ~100% | ~100% | fully pure — nothing left |
-| `src/lib/engines/outreach.ts` | 4×2 matrix, labels/days/subjects, 5 gapLine branches, leakLine incl. en-IN grouping, env overrides, all 5 deep links, 600-char truncation | ~100% | ~100% | the dead `platform` variable (§8.1) is the only unexecutable line |
-| `src/lib/engines/enrich.ts` | all merge guards, 3-page fallback order, noreply filter, homepage failure/404 paths, digit-stripped whatsapp | ~100% | ~95% | only the 8 s timeout constants remain unexercised |
-| `src/lib/engines/audit.ts` | both pre-baked failures, latency (fast/slow), HTTPS incl. downgrade, viewport/CTA/title branches, clamp floor + ceiling proof, full leak formula | ~100% | ~100% | `res.ok` is never read by the code (itself worth pinning if Part 2 adds route tests) |
-| `src/lib/engines/negotiator.ts` | agreement table + negatives, lock gate, 4 objection handlers, opening/ctx, generic advance both parities, ternary pin, env pricing, Gemini: no-key fallback, last-8 window, role mapping, sentinel, 3 failure fallbacks | ~97% | ~93% | `decodeDdg`-style micro-catches aside, the only gaps are inside the Gemini response-shape optional chain |
-| `src/lib/engines/hunt.ts` | extractContacts (5 contact kinds + 4 bug pins), normalizeUrl/hostOf tables, huntMaps (query construction, TAG_MAP exact/substring/none, caps, mapping, dedupe collision, injection pin, 3 error paths), huntSearch (parse/decode/ad-skip/fallbacks/error/limit/ids), huntCrawl (7 paths) | ~90% | ~85% | private helpers (`fetchT` defaults, `decodeDdg` catch, `cityBbox` label tail) covered transitively; export them for direct pins if tighter numbers are wanted |
+| File                            | Tested surfaces                                                                                                                                                                                                                                                                          | Stmts | Branch | Notes                                                                                                                                                         |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/engines/score.ts`      | all 9 weights, boundaries (4.3 / 50 / 2500 ms), XOR interactions, both clamps, fallback reason, no-comma invariant                                                                                                                                                                       | ~100% | ~100%  | fully pure — nothing left                                                                                                                                     |
+| `src/lib/engines/outreach.ts`   | 4×2 matrix, labels/days/subjects, 5 gapLine branches, leakLine incl. en-IN grouping, env overrides, all 5 deep links, 600-char truncation                                                                                                                                                | ~100% | ~100%  | the dead `platform` variable (§8.1) is the only unexecutable line                                                                                             |
+| `src/lib/engines/enrich.ts`     | all merge guards, 3-page fallback order, noreply filter, homepage failure/404 paths, digit-stripped whatsapp                                                                                                                                                                             | ~100% | ~95%   | only the 8 s timeout constants remain unexercised                                                                                                             |
+| `src/lib/engines/audit.ts`      | both pre-baked failures, latency (fast/slow), HTTPS incl. downgrade, viewport/CTA/title branches, clamp floor + ceiling proof, full leak formula                                                                                                                                         | ~100% | ~100%  | `res.ok` is never read by the code (itself worth pinning if Part 2 adds route tests)                                                                          |
+| `src/lib/engines/negotiator.ts` | agreement table + negatives, lock gate, 4 objection handlers, opening/ctx, generic advance both parities, ternary pin, env pricing, Gemini: no-key fallback, last-8 window, role mapping, sentinel, 3 failure fallbacks                                                                  | ~97%  | ~93%   | `decodeDdg`-style micro-catches aside, the only gaps are inside the Gemini response-shape optional chain                                                      |
+| `src/lib/engines/hunt.ts`       | extractContacts (5 contact kinds + 4 bug pins), normalizeUrl/hostOf tables, huntMaps (query construction, TAG_MAP exact/substring/none, caps, mapping, dedupe collision, injection pin, 3 error paths), huntSearch (parse/decode/ad-skip/fallbacks/error/limit/ids), huntCrawl (7 paths) | ~90%  | ~85%   | private helpers (`fetchT` defaults, `decodeDdg` catch, `cityBbox` label tail) covered transitively; export them for direct pins if tighter numbers are wanted |
 
 Suite-level target enforced in `vitest.config.ts`: **≥ 85% lines/functions, ≥ 80% branches** over `src/lib/engines/**`. Estimated total: ~120 assertions across 6 files, wall-clock well under 5 s (no sleeps — all latency is faked-clock).
 

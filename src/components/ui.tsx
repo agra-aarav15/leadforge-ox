@@ -25,7 +25,10 @@ export function ScorePill({ s }: { s: number }) {
   return (
     <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${scoreColor(s)}`}>
       <span className="relative inline-block h-1.5 w-10 overflow-hidden rounded-full bg-slate-100">
-        <span className={`absolute inset-y-0 left-0 rounded-full ${scoreBar(s)}`} style={{ width: `${s}%` }} />
+        <span
+          className={`absolute inset-y-0 left-0 rounded-full ${scoreBar(s)}`}
+          style={{ width: `${s}%` }}
+        />
       </span>
       {s}
     </span>
@@ -48,7 +51,15 @@ export function SourceChip({ source }: { source: Lead["source"] }) {
   return <span className={`chip ${cls}`}>{label}</span>;
 }
 
-export function Empty({ icon, title, sub }: { icon?: React.ReactNode; title: string; sub?: string }) {
+export function Empty({
+  icon,
+  title,
+  sub,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  sub?: string;
+}) {
   return (
     <div className="card flex flex-col items-center gap-2 px-6 py-14 text-center">
       {icon && <div className="mb-1 text-slate-300">{icon}</div>}
@@ -62,7 +73,12 @@ export function Spinner({ className = "" }: { className?: string }) {
   return (
     <svg className={`h-4 w-4 animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-      <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <path
+        d="M22 12a10 10 0 0 0-10-10"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

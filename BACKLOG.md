@@ -6,6 +6,7 @@ Supporting docs in the same folder: `leadforge-audit.md` (findings),
 `leadforge-security-hardening.md` (threat models), `leadforge-tests-*.md` (test suites).
 
 Rules for every job:
+
 - Read the referenced spec section FIRST, then apply the code as written.
 - Follow the section's commit plan (small, separate commits) and acceptance criteria.
 - Never touch `.env*`. Never push — local commits only (ARIA handles checkpoints).

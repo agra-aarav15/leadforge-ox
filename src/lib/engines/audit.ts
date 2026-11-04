@@ -64,11 +64,22 @@ export async function auditSite(lead: Lead): Promise<AuditResult> {
     const leak =
       15000 +
       (score < 40 ? 12000 : score < 65 ? 7000 : 3000) +
-      Math.min(Math.max((lead.reviews ?? 30), 10) * 60, 9000);
+      Math.min(Math.max(lead.reviews ?? 30, 10) * 60, 9000);
 
     if (!notes.length) notes.push("Solid site — pitch SEO / speed / conversion polish instead.");
 
-    return { ok: true, https, ms, title, hasViewport, hasCta, score, estLeakPerMonth: leak, notes, at };
+    return {
+      ok: true,
+      https,
+      ms,
+      title,
+      hasViewport,
+      hasCta,
+      score,
+      estLeakPerMonth: leak,
+      notes,
+      at,
+    };
   } catch {
     return {
       ...base,

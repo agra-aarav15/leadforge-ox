@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { getLead } from "@/lib/store";
-import type { Lead } from "@/lib/types";
 
 export async function POST(req: Request) {
   const { id, to, subject, body } = (await req.json()) as {
@@ -12,7 +11,8 @@ export async function POST(req: Request) {
   };
   const lead = await getLead(id);
   const recipient = to || lead?.email;
-  if (!recipient) return NextResponse.json({ error: "No email address on this lead." }, { status: 400 });
+  if (!recipient)
+    return NextResponse.json({ error: "No email address on this lead." }, { status: 400 });
 
   const host = process.env.SMTP_HOST;
   const user = process.env.SMTP_USER;
@@ -42,6 +42,9 @@ export async function POST(req: Request) {
     void lead;
     return NextResponse.json({ ok: true, messageId: info.messageId, to: recipient });
   } catch (e) {
-    return NextResponse.json({ error: `SMTP send failed: ${(e as Error).message}` }, { status: 502 });
+    return NextResponse.json(
+      { error: `SMTP send failed: ${(e as Error).message}` },
+      { status: 502 },
+    );
   }
 }

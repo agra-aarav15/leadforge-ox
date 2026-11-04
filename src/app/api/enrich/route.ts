@@ -12,7 +12,11 @@ export async function POST(req: Request) {
 
   const patch = await enrich(lead);
   Object.assign(lead, patch);
-  if (!lead.whatsapp && lead.phone && /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, "")))
+  if (
+    !lead.whatsapp &&
+    lead.phone &&
+    /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))
+  )
     lead.whatsapp = lead.phone.replace(/\D/g, "");
   const s = computeScore(lead);
   lead.score = s.score;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { huntCrawl, huntMaps, huntSearch } from "@/lib/engines/hunt";
+import type { Candidate } from "@/lib/types";
 
 export const maxDuration = 90;
 
@@ -14,19 +15,29 @@ export async function POST(req: Request) {
     };
     const limit = Math.min(Math.max(body.limit ?? 15, 1), 40);
 
-    let candidates;
+    let candidates: Candidate[] = [];
     if (body.mode === "maps") {
       if (!body.niche || !body.city)
-        return NextResponse.json({ error: "niche and city are required for Maps hunt" }, { status: 400 });
+        return NextResponse.json(
+          { error: "niche and city are required for Maps hunt" },
+          { status: 400 },
+        );
       candidates = await huntMaps(body.niche.trim(), body.city.trim(), limit);
       // sparse map coverage? fall back to web search so the user always gets prospects
       if (!candidates.length) {
         try {
-          candidates = await huntSearch(`"${body.niche.trim()}" "${body.city.trim()}" contact OR instagram`, limit);
+          candidates = await huntSearch(
+            `"${body.niche.trim()}" "${body.city.trim()}" contact OR instagram`,
+            limit,
+          );
         } catch {
           candidates = [];
         }
-        return NextResponse.json({ candidates, fallback: "search", note: "Maps index had no entries here — used web search instead." });
+        return NextResponse.json({
+          candidates,
+          fallback: "search",
+          note: "Maps index had no entries here — used web search instead.",
+        });
       }
     } else if (body.mode === "search") {
       if (!body.niche)
