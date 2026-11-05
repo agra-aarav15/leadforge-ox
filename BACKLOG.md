@@ -37,8 +37,8 @@ Rules for every job:
 
 ## Phase 5 — product honesty (spec §7)
 
-- [~] Phase 5: honest claims + compliance floor per §7 (no fabricated audit numbers reaching outreach text, disclaimers, deal-value handling). Acceptance: §7.5, commits per §7.6.
+- [!] Phase 5: honest claims + compliance floor per §7 (no fabricated audit numbers reaching outreach text, disclaimers, deal-value handling). Acceptance: §7.5, commits per §7.6. (auto-blocked: worker opencode unavailable: [WinError 2] The system cannot find the file specified)
 
 ## Wrap-up
 
-- [ ] Final: full `npm test` green, `npm run build` passes, `npm run lint` clean; update README.md to describe v2 (auth, guardrails, test suite); delete this backlog's stale items.
+- [~] Final: full `npm test` green, `npm run build` passes, `npm run lint` clean; update README.md to describe v2 (auth, guardrails, test suite); delete this backlog's stale items.
