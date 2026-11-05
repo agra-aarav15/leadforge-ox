@@ -33,11 +33,11 @@ Rules for every job:
 
 ## Phase 4 — frontend (spec §6)
 
-- [~] Phase 4: typed client state, honest I/O boundaries, panel updates per §6. Acceptance: §6.8, commits per §6.9.
+- [!] Phase 4: typed client state, honest I/O boundaries, panel updates per §6. Acceptance: §6.8, commits per §6.9. (auto-blocked: worker opencode unavailable: [WinError 2] The system cannot find the file specified)
 
 ## Phase 5 — product honesty (spec §7)
 
-- [ ] Phase 5: honest claims + compliance floor per §7 (no fabricated audit numbers reaching outreach text, disclaimers, deal-value handling). Acceptance: §7.5, commits per §7.6.
+- [~] Phase 5: honest claims + compliance floor per §7 (no fabricated audit numbers reaching outreach text, disclaimers, deal-value handling). Acceptance: §7.5, commits per §7.6.
 
 ## Wrap-up
 
