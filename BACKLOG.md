@@ -29,11 +29,11 @@ Rules for every job:
 
 ## Phase 3 — engines (spec §5)
 
-- [~] Phase 3: consolidate the six engines to their final typed forms (§5), fix the Overpass QL injection (§2.4 of hardening doc) via the spec's escaping. Add engine tests per docs/spec/leadforge-tests-engines.md. Acceptance: §5.9, commits per §5.10.
+- [!] Phase 3: consolidate the six engines to their final typed forms (§5), fix the Overpass QL injection (§2.4 of hardening doc) via the spec's escaping. Add engine tests per docs/spec/leadforge-tests-engines.md. Acceptance: §5.9, commits per §5.10. (auto-blocked: worker opencode unavailable: [WinError 2] The system cannot find the file specified)
 
 ## Phase 4 — frontend (spec §6)
 
-- [ ] Phase 4: typed client state, honest I/O boundaries, panel updates per §6. Acceptance: §6.8, commits per §6.9.
+- [~] Phase 4: typed client state, honest I/O boundaries, panel updates per §6. Acceptance: §6.8, commits per §6.9.
 
 ## Phase 5 — product honesty (spec §7)
 
