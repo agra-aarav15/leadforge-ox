@@ -22,8 +22,8 @@ Rules for every job:
 
 ## Phase 2 — validation & security (spec §4) — the critical one
 
-- [~] Phase 2a: create src/lib/validation.ts — the zod boundary (§4.1) and src/lib/net/guard.ts — the SSRF guard (§4.2), exactly as written.
-- [ ] Phase 2b: operator authentication (§4.3+) — session secret + cookie/middleware, and lock ALL 9 API routes behind it. This kills the unauthenticated SMTP relay and CSRF surface (threat models: hardening doc §2.1-2.2).
+- [!] Phase 2a: create src/lib/validation.ts — the zod boundary (§4.1) and src/lib/net/guard.ts — the SSRF guard (§4.2), exactly as written. (auto-blocked: worker opencode unavailable: [WinError 2] The system cannot find the file specified)
+- [~] Phase 2b: operator authentication (§4.3+) — session secret + cookie/middleware, and lock ALL 9 API routes behind it. This kills the unauthenticated SMTP relay and CSRF surface (threat models: hardening doc §2.1-2.2).
 - [ ] Phase 2c: rewrite every API route to its final form (§4 route sections): hunt, enrich, audit (SSRF-guarded), outreach/send (auth + limits), chat, pipeline [id] + deal (PATCH identity-overwrite §2.5, deal-value falsification §2.6 fix), leads CRUD. Acceptance: §4.14.
 - [ ] Phase 2d: route + security test suite per docs/spec/leadforge-tests-routes.md — create the listed test files, make them pass. Commits per §4.15.
 
