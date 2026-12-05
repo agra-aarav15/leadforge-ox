@@ -37,6 +37,12 @@ function redirectToLogin(req: NextRequest, why: "auth" | "setup"): NextResponse 
 export async function middleware(req: NextRequest): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
 
+  // Day 1 delta (spec §4.4): /api/health is the liveness probe. It exposes no
+  // lead data and must answer 200 for uptime checks and the acceptance gate,
+  // including on a host where LEADFORGE_TOKEN is not configured yet, so it sits
+  // outside the auth boundary. Exact match: no prefix bleed onto sibling routes.
+  if (pathname === "/api/health") return NextResponse.next();
+
   // Logout is always allowed: it only clears a cookie.
   if (pathname === "/api/auth/logout") {
     const res = NextResponse.json({ ok: true });
