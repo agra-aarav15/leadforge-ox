@@ -377,6 +377,17 @@ function rawRequest(
                     0,
                   );
               }
+              // Node >= 20 calls lookup with { all: true } when autoSelectFamily is on
+              // (the default since Node 20); it then expects the whole list back.
+              // Returning a single string there makes net throw "Invalid IP address: undefined".
+              if ((o as { all?: boolean }).all) {
+                cb(
+                  null,
+                  usable.map((a) => ({ address: a.address, family: a.family })) as unknown as LookupAddress[],
+                  0,
+                );
+                return;
+              }
               cb(null, usable[0]!.address, usable[0]!.family);
             },
           );

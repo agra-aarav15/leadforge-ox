@@ -1,4 +1,5 @@
 import type { Candidate } from "../types";
+import { safeFetchText } from "../net/guard";
 
 const UA =
   "LeadForge/1.0 (Lead research dashboard; co-built by Aarav & ox-alpha; contact via GitHub)";
@@ -242,9 +243,9 @@ export async function huntSearch(query: string, limit: number): Promise<Candidat
 
 export async function huntCrawl(siteUrl: string): Promise<Candidate[]> {
   const u = normalizeUrl(siteUrl);
-  const res = await fetchT(u, 15000);
+  const res = await safeFetchText(u, { timeoutMs: 15000 });
   if (!res.ok) throw new Error(`Site returned ${res.status}`);
-  const html = await res.text();
+  const html = res.text;
   const c = extractContacts(html);
   const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? hostOf(u))
     .trim()
@@ -258,8 +259,8 @@ export async function huntCrawl(siteUrl: string): Promise<Candidate[]> {
     )?.[1];
     if (contactHref) {
       try {
-        const res2 = await fetchT(new URL(contactHref, u).toString(), 10000);
-        if (res2.ok) contacts = extractContacts(await res2.text());
+        const res2 = await safeFetchText(new URL(contactHref, u).toString(), { timeoutMs: 10000 });
+        if (res2.ok) contacts = extractContacts(res2.text);
       } catch {
         /* ignore */
       }

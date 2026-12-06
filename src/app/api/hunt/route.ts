@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { huntCrawl, huntMaps, huntSearch } from "@/lib/engines/hunt";
 import type { Candidate } from "@/lib/types";
+import { GuardError } from "@/lib/net/guard";
 
 export const maxDuration = 90;
 
@@ -52,6 +53,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ candidates });
   } catch (e) {
+    if (e instanceof GuardError) {
+      return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
+    }
     return NextResponse.json({ error: (e as Error).message || "hunt failed" }, { status: 502 });
   }
 }
