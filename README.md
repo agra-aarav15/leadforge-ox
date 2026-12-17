@@ -1,8 +1,8 @@
 # LeadForge ⚡
 
-**Hunt · Reach · Close** — an autonomous lead-generation & deal-closing workspace.
+**Hunt · Reach · Close** — an autonomous lead-generation & deal-closing workspace for freelancers and small agencies.
 
-Co-built by **Aarav (@agra-aarav15)** × **ox-alpha**.
+Built by **Aarav ([@agra-aarav15](https://github.com/agra-aarav15))**.
 
 ---
 
@@ -67,4 +67,4 @@ This project supersedes `lead-to-launch.zip` (Apify-token-dependent, Claude-CLI-
 
 ---
 
-MIT © Aarav × ox-alpha
+MIT © Aarav
