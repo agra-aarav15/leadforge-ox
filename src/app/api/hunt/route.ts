@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { huntCrawl, huntMaps, huntSearch } from "@/lib/engines/hunt";
+import type { Candidate } from "@/lib/types";
 
 export const maxDuration = 90;
 
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
     };
     const limit = Math.min(Math.max(body.limit ?? 15, 1), 40);
 
-    let candidates;
+    let candidates: Candidate[] = [];
     if (body.mode === "maps") {
       if (!body.niche || !body.city)
         return NextResponse.json({ error: "niche and city are required for Maps hunt" }, { status: 400 });
