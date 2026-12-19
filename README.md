@@ -1,8 +1,8 @@
 # LeadForge ⚡
 
-**Hunt · Reach · Close** — an autonomous lead-generation & deal-closing workspace.
+**Hunt · Reach · Close** — an autonomous lead-generation & deal-closing workspace for freelancers and small agencies.
 
-Co-built by **Aarav (@agra-aarav15)** × **ox-alpha**.
+Built by **Aarav ([@agra-aarav15](https://github.com/agra-aarav15))**.
 
 ---
 
@@ -30,6 +30,20 @@ No API keys required. Optional upgrades live in `.env` (copy `.env.example`):
 - `GEMINI_API_KEY` — LLM-powered negotiation replies in the Inbox
 - `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` — send outreach emails directly from the app
 - `LEADFORGE_OFFER`, `LEADFORGE_PRICE_*`, `LEADFORGE_DEMO_URL` — your pitch, pricing & demo link used across all drafts
+
+## Demo (sample data)
+
+![Demo (sample data)](docs/demo.png)
+
+> **Every lead in this screenshot is sample data** — six invented entries named "Sample …", seeded locally so the Pipeline board has something in it. None of them are real businesses, and no real leads are shown anywhere in this repository.
+
+## Tests
+
+```bash
+npm test
+```
+
+Runs the core-logic suite (`test/*.test.ts`, 24 tests) on Node's built-in runner: lead scoring, the DealLock negotiation engine, the Day 1/3/7 outreach builder, and the website contact extractor. No network, no API keys. CI runs the same command before the production build.
 
 ## Architecture
 
@@ -67,4 +81,4 @@ This project supersedes `lead-to-launch.zip` (Apify-token-dependent, Claude-CLI-
 
 ---
 
-MIT © Aarav × ox-alpha
+MIT © Aarav

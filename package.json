@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:core": "node --test \"test/*.test.ts\"",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
