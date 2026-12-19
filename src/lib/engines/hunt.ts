@@ -1,5 +1,5 @@
 import type { Candidate } from "../types";
-import { safeFetchText } from "../net/guard";
+import { safeFetchText } from "../net/guard.ts";
 
 const UA =
   "LeadForge/1.0 (Lead research dashboard; co-built by Aarav & ox-alpha; contact via GitHub)";

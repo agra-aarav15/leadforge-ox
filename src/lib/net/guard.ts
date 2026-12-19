@@ -28,11 +28,10 @@ export type GuardCode =
 
 export class GuardError extends Error {
   readonly name = "GuardError";
-  constructor(
-    readonly code: GuardCode,
-    message: string,
-  ) {
+  readonly code: GuardCode;
+  constructor(code: GuardCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 
