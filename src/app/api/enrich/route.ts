@@ -15,7 +15,10 @@ export async function POST(req: Request) {
   if (
     !lead.whatsapp &&
     lead.phone &&
-    /^\+?9[1-8]?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))
+    // Indian mobiles: optional +91/91 country code, then a 10-digit number
+    // starting 6-9. The old pattern demanded 11-12 digits, so plain local
+    // numbers like 9876543210 never matched and WhatsApp was never derived.
+    /^(?:\+?91)?[6-9]\d{9}$/.test(lead.phone.replace(/[\s-]/g, ""))
   )
     lead.whatsapp = lead.phone.replace(/\D/g, "");
   const s = computeScore(lead);
