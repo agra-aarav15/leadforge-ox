@@ -354,43 +354,58 @@ function rawRequest(
           accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
           "accept-encoding": "identity", // no gzip bombs; bytes counted are wire bytes
         },
-        lookup: ((h: string, o: { family?: number }, cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) => {
-          dns.lookup(
-            h,
-            { all: true, verbatim: true },
-            (err, addresses) => {
-              if (err) return cb(err, [], 0);
-              const usable = (addresses as LookupAddress[]).filter((a) =>
-                o.family === 6 ? a.family === 6 : o.family === 4 ? a.family === 4 : true,
-              );
-              if (!usable.length) return cb(new Error("no usable addresses"), [], 0);
-              for (const a of usable) {
-                const bad = a.family === 4 ? isPrivateIPv4(a.address) : isPrivateIPv6(a.address);
-                if (bad)
-                  return cb(
-                    new GuardError(
-                      "PRIVATE_ADDRESS",
-                      "Host resolves to a private or reserved address.",
-                    ),
-                    [],
-                    0,
-                  );
-              }
-              // Node >= 20 calls lookup with { all: true } when autoSelectFamily is on
-              // (the default since Node 20); it then expects the whole list back.
-              // Returning a single string there makes net throw "Invalid IP address: undefined".
-              if ((o as { all?: boolean }).all) {
-                cb(
-                  null,
-                  usable.map((a) => ({ address: a.address, family: a.family })) as unknown as LookupAddress[],
+        lookup: ((
+          h: string,
+          o: { family?: number },
+          cb: (
+            err: NodeJS.ErrnoException | null,
+            address: string | LookupAddress[],
+            family?: number,
+          ) => void,
+        ) => {
+          dns.lookup(h, { all: true, verbatim: true }, (err, addresses) => {
+            if (err) return cb(err, [], 0);
+            const usable = (addresses as LookupAddress[]).filter((a) =>
+              o.family === 6 ? a.family === 6 : o.family === 4 ? a.family === 4 : true,
+            );
+            if (!usable.length) return cb(new Error("no usable addresses"), [], 0);
+            for (const a of usable) {
+              const bad = a.family === 4 ? isPrivateIPv4(a.address) : isPrivateIPv6(a.address);
+              if (bad)
+                return cb(
+                  new GuardError(
+                    "PRIVATE_ADDRESS",
+                    "Host resolves to a private or reserved address.",
+                  ),
+                  [],
                   0,
                 );
-                return;
-              }
-              cb(null, usable[0]!.address, usable[0]!.family);
-            },
-          );
-        }) as unknown as (hostname: string, options: unknown, callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) => void,
+            }
+            // Node >= 20 calls lookup with { all: true } when autoSelectFamily is on
+            // (the default since Node 20); it then expects the whole list back.
+            // Returning a single string there makes net throw "Invalid IP address: undefined".
+            if ((o as { all?: boolean }).all) {
+              cb(
+                null,
+                usable.map((a) => ({
+                  address: a.address,
+                  family: a.family,
+                })) as unknown as LookupAddress[],
+                0,
+              );
+              return;
+            }
+            cb(null, usable[0]!.address, usable[0]!.family);
+          });
+        }) as unknown as (
+          hostname: string,
+          options: unknown,
+          callback: (
+            err: NodeJS.ErrnoException | null,
+            address: string | LookupAddress[],
+            family?: number,
+          ) => void,
+        ) => void,
       },
       (res) => {
         const status = res.statusCode ?? 0;

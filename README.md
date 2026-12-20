@@ -43,7 +43,12 @@ No API keys required. Optional upgrades live in `.env` (copy `.env.example`):
 npm test
 ```
 
-Runs the core-logic suite (`test/*.test.ts`, 24 tests) on Node's built-in runner: lead scoring, the DealLock negotiation engine, the Day 1/3/7 outreach builder, and the website contact extractor. No network, no API keys. CI runs the same command before the production build.
+Two suites are available, and CI runs both before the production build:
+
+- `npm test` runs the Vitest suite (11 tests) covering lead storage and hunt guards.
+- `npm run test:core` runs the core-logic suite (`test/*.test.ts`, 24 tests) on Node 24's built-in test runner: lead scoring, the DealLock negotiation engine, the Day 1/3/7 outreach builder, and the website contact extractor.
+
+Neither suite needs a network connection or API keys.
 
 ## Architecture
 

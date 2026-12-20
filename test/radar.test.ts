@@ -25,8 +25,8 @@ test("a real phone number survives, a short number does not", () => {
 test("social handles and a wa.me link are pulled out", () => {
   const c = extractContacts(
     '<a href="https://instagram.com/sharma.dental">ig</a>' +
-    '<a href="https://facebook.com/sharmadental">fb</a>' +
-    '<a href="https://wa.me/919000000000">wa</a>',
+      '<a href="https://facebook.com/sharmadental">fb</a>' +
+      '<a href="https://wa.me/919000000000">wa</a>',
   );
   assert.equal(c.instagram, "sharma.dental");
   assert.equal(c.facebook, "sharmadental");
@@ -35,7 +35,11 @@ test("social handles and a wa.me link are pulled out", () => {
 
 test("an empty page yields empty contacts, never undefined fields", () => {
   assert.deepEqual(extractContacts(""), {
-    emails: [], phones: [], instagram: undefined, facebook: undefined, whatsapp: undefined,
+    emails: [],
+    phones: [],
+    instagram: undefined,
+    facebook: undefined,
+    whatsapp: undefined,
   });
 });
 

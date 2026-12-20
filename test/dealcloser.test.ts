@@ -6,17 +6,27 @@ import type { ChatMessage, Lead } from "../src/lib/types.ts";
 
 function lead(over: Partial<Lead> = {}): Lead {
   return {
-    id: "lf-test", name: "Sharma Dental, Sector 12", category: "dentist",
-    city: "Jaipur", rating: 4.5, reviews: 120, website: "sharmadental.example",
-    stage: "new", chat: [], createdAt: new Date(0).toISOString(), score: 50,
+    id: "lf-test",
+    name: "Sharma Dental, Sector 12",
+    category: "dentist",
+    city: "Jaipur",
+    rating: 4.5,
+    reviews: 120,
+    website: "sharmadental.example",
+    source: "manual",
+    stage: "new",
+    chat: [],
+    createdAt: new Date(0).toISOString(),
+    score: 50,
     ...over,
   };
 }
 
 const turns = (n: number): ChatMessage[] =>
   Array.from({ length: n }, (_, i) => ({
-    role: i % 2 ? "assistant" as const : "user" as const,
-    text: "x", at: new Date(0).toISOString(),
+    role: i % 2 ? ("assistant" as const) : ("user" as const),
+    text: "x",
+    at: new Date(0).toISOString(),
   }));
 
 test("an agreement closes the deal with a price and the won stage", () => {
@@ -34,7 +44,13 @@ test("agreement before four turns on a new lead does not close", () => {
 });
 
 test("one clear question advances the close on every reply", () => {
-  for (const msg of ["too expensive", "can you prove it", "I'm busy", "we already have an agency", "hi"]) {
+  for (const msg of [
+    "too expensive",
+    "can you prove it",
+    "I'm busy",
+    "we already have an agency",
+    "hi",
+  ]) {
     const r = ruleReply(lead(), msg, turns(2));
     assert.ok(r.reply.includes("?"), `${msg} -> ${r.reply.slice(0, 60)}`);
     assert.equal(r.locked, false, `${msg} must not close`);
@@ -43,8 +59,14 @@ test("one clear question advances the close on every reply", () => {
 
 test("objections map to the right stage", () => {
   assert.equal(ruleReply(lead({ stage: "new" }), "hello", []).stage, "contacted");
-  assert.equal(ruleReply(lead({ stage: "negotiating" }), "that's too costly", turns(3)).stage, "negotiating");
-  assert.equal(ruleReply(lead({ stage: "negotiating" }), "are you a scam?", turns(3)).stage, "negotiating");
+  assert.equal(
+    ruleReply(lead({ stage: "negotiating" }), "that's too costly", turns(3)).stage,
+    "negotiating",
+  );
+  assert.equal(
+    ruleReply(lead({ stage: "negotiating" }), "are you a scam?", turns(3)).stage,
+    "negotiating",
+  );
 });
 
 test("Hinglish agreement closes too", () => {
@@ -54,14 +76,20 @@ test("Hinglish agreement closes too", () => {
 
 test("the email sequence is three days with subjects", () => {
   const seq = buildSequence(lead(), "email", "english");
-  assert.deepEqual(seq.map((m) => m.day), [1, 3, 7]);
+  assert.deepEqual(
+    seq.map((m) => m.day),
+    [1, 3, 7],
+  );
   assert.ok(seq.every((m) => typeof m.subject === "string" && m.subject.length > 0));
   assert.ok(seq.every((m) => m.body.length > 40));
 });
 
 test("the WhatsApp sequence is three days with no subject", () => {
   const seq = buildSequence(lead(), "whatsapp", "hinglish");
-  assert.deepEqual(seq.map((m) => m.day), [1, 3, 7]);
+  assert.deepEqual(
+    seq.map((m) => m.day),
+    [1, 3, 7],
+  );
   assert.ok(seq.every((m) => m.subject === undefined));
 });
 
@@ -77,10 +105,14 @@ test("deep links are built only for details the lead actually has", () => {
   assert.equal(bare.instagram, undefined);
   assert.equal(bare.facebook, undefined);
 
-  const full = outreachLinks(lead({
-    phone: "+91 90000 00000", email: "a@b.example", instagram: "sharma",
-    facebook: "sharmadental",
-  }));
+  const full = outreachLinks(
+    lead({
+      phone: "+91 90000 00000",
+      email: "a@b.example",
+      instagram: "sharma",
+      facebook: "sharmadental",
+    }),
+  );
   assert.match(full.whatsapp!, /^https:\/\/wa\.me\/919000000000\?text=/);
   assert.match(full.email!, /^mailto:a@b\.example\?subject=/);
   assert.equal(full.instagram, "https://ig.me/m/sharma");
